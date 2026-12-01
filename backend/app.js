@@ -56,7 +56,7 @@ const helmetOptions = {
         directives: {
             'default-src': ["'self'"],
             // Pages use inline scripts/handlers and the Tailwind CDN; tightening this needs a build step.
-            'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net', 'https://cdn.skypack.dev', 'https://accounts.google.com'],
+            'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com', 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net', 'https://accounts.google.com'],
             'script-src-attr': ["'unsafe-inline'"],
             'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net', 'https://accounts.google.com'],
             'font-src': ["'self'", 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com', 'data:'],

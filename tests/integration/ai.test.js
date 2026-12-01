@@ -47,12 +47,21 @@ describe('AI endpoints', () => {
         assert.match(r.body.analysis, /आपातकाल/);
     });
 
-    t('non-emergency AI failure -> 502 with a safe message', async () => {
+    t('non-emergency AI outage -> 502 with the safe, user-facing message', async () => {
         const u = await createUser(s.api);
-        mock.method(aiClient, 'generateText', async () => { const e = new Error('secret upstream detail'); e.status = 502; e.expose = true; throw e; });
+        mock.method(aiClient, 'generateText', async () => { const e = new Error('The AI service is temporarily unavailable. Please try again shortly.'); e.status = 502; e.expose = true; throw e; });
         const r = await s.api.post('/api/ai/symptom-check').set(u.auth).send({ symptoms: 'headache' });
         assert.equal(r.status, 502);
-        assert.doesNotMatch(JSON.stringify(r.body), /upstream/);
+        assert.match(r.body.message, /temporarily unavailable/);
+    });
+
+    t('unexpected internal errors are masked (no internals leaked)', async () => {
+        const u = await createUser(s.api);
+        mock.method(aiClient, 'generateText', async () => { throw new Error('mongodb://user:secret@host failed at /srv/app.js'); });
+        const r = await s.api.post('/api/ai/symptom-check').set(u.auth).send({ symptoms: 'headache' });
+        assert.equal(r.status, 500);
+        assert.equal(r.body.message, 'Internal server error');
+        assert.doesNotMatch(JSON.stringify(r.body), /secret|mongodb|app\.js/);
     });
 
     t('input limits: oversize / empty / non-string inputs are rejected before reaching the model', async () => {
