@@ -1,37 +1,27 @@
+import { alertContact, notifyUser } from '../services/notificationService.js';
+import logger from '../utils/logger.js';
+
 export const escalateMedicine = async (req, res) => {
-    const { patientName, medicineName, time, emergencyContact } = req.body;
+    const { patientName, medicineName, time, emergencyContact, escalationLevel = 0 } = req.body;
+    const who = patientName || `${req.user.firstName} ${req.user.lastName}`;
+    const message = `ALERT: ${who} did not confirm taking ${medicineName}${time ? ` at ${time}` : ''}. Please check on them as soon as possible. - Nexus Care`;
 
-    if (!emergencyContact) {
-        return res.status(400).json({ error: 'Emergency contact is required for escalation.' });
-    }
-
-    console.log(`\n🚨 [ESCALATION ALERT] 🚨`);
-    console.log(`TIME: ${new Date().toLocaleString()}`);
-    console.log(`TO: ${emergencyContact}`);
-    console.log(`MESSAGE: ALERT: ${patientName} did not confirm taking ${medicineName} at ${time}. Please check on them immediately.`);
-    console.log(`-------------------------\n`);
-
-    res.status(200).json({
-        success: true,
-        message: 'Emergency contact has been notified via simulated SMS.'
+    const result = await alertContact(emergencyContact, message);
+    await notifyUser(req.user._id, {
+        title: 'Medication escalation',
+        message: result.delivered
+            ? `Your contact was alerted (${result.channels.join(', ')}) about missed ${medicineName}.`
+            : `Escalation for missed ${medicineName} was recorded, but no automatic alert could be sent. Please contact your emergency contact yourself.`,
+        type: 'Emergency',
     });
-};
-
-export const bookConsultation = async (req, res) => {
-    const { doctorId, patientId, mode, time, meetLink, skypeId } = req.body;
-
-    console.log(`\n📅 [NEW CONSULTATION BOOKING] 📅`);
-    console.log(`DOCTOR ID: ${doctorId}`);
-    console.log(`PATIENT ID: ${patientId}`);
-    console.log(`MODE: ${mode}`);
-    console.log(`TIME: ${time}`);
-    if (meetLink) console.log(`GOOGLE MEET: ${meetLink}`);
-    if (skypeId) console.log(`SKYPE ID: ${skypeId}`);
-    console.log(`---------------------------------\n`);
+    logger.info({ user: String(req.user._id), delivered: result.delivered, level: escalationLevel }, 'Medication escalation');
 
     res.status(200).json({
         success: true,
-        message: 'Consultation booked successfully.',
-        booking: { doctorId, patientId, mode, time }
+        delivered: result.delivered,
+        channels: result.channels,
+        message: result.delivered
+            ? 'Emergency contact has been notified.'
+            : 'Escalation recorded. Automatic alerts (email/SMS) are not configured, so please call your emergency contact directly.',
     });
 };

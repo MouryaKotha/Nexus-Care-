@@ -30,9 +30,10 @@ const createArticle = async (req, res) => {
         title,
         content,
         category,
-        image,
+        ...(image && { image }),
         tags,
-        readTime
+        ...(readTime && { readTime }),
+        author: `${req.user.firstName} ${req.user.lastName}`.trim(),
     });
 
     if (article) {

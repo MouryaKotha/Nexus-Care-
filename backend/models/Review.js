@@ -26,7 +26,8 @@ const reviewSchema = new mongoose.Schema({
     },
     comment: {
         type: String,
-        required: true
+        required: true,
+        maxlength: 2000
     },
     createdAt: {
         type: Date,
@@ -34,6 +35,8 @@ const reviewSchema = new mongoose.Schema({
     }
 });
 
-const Review = mongoose.model('Review', reviewSchema);
+reviewSchema.index({ user: 1, doctorId: 1 }, { unique: true }); // one review per patient per doctor
+
+const Review = mongoose.models.Review || mongoose.model('Review', reviewSchema);
 
 export default Review;

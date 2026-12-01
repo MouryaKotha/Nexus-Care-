@@ -6,6 +6,7 @@ const prescriptionSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
+    doctor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // issuing doctor account
     doctorName: {
         type: String,
         required: true

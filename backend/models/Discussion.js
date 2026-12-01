@@ -3,8 +3,9 @@ import mongoose from 'mongoose';
 const discussionSchema = new mongoose.Schema({
     title: { type: String, required: true },
     content: { type: String, required: true },
-    author: { type: String, required: true, default: 'Mourya Kotha (You)' },
-    authorInitials: { type: String, default: 'MK' },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    author: { type: String, required: true, default: 'Community Member' },
+    authorInitials: { type: String, default: 'CM' },
     category: { type: String, required: true },
     type: { type: String, required: true }, // health, blood, tips, support
     status: {

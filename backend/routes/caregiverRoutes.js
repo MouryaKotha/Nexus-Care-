@@ -1,33 +1,43 @@
 import express from 'express';
+import HealthTimeline from '../models/HealthTimeline.js';
+import { protect } from '../middleware/auth.js';
+import { requireFamilyRole } from '../middleware/familyRBAC.js';
+import { calculateRisk } from '../services/riskEngine.js';
+import { generateInsights } from '../services/insightEngine.js';
+
 const router = express.Router();
+router.use(protect);
 
-// Mock database for history (In real app, this would be MongoDB)
-// For this MERN stack demonstration, we assume data is passed or fetched from a shared store
-router.get('/report/:userId', (req, res) => {
-    const { userId } = req.params;
+/** Adherence report computed from the member's real timeline (Primary Guardian / Caregiver only). */
+router.get('/report/:memberId', requireFamilyRole(['Primary Guardian', 'Caregiver']), async (req, res) => {
+    const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+    const logs = await HealthTimeline.find({
+        memberId: req.params.memberId, timestamp: { $gte: since },
+        eventType: { $in: ['ReminderTaken', 'ReminderMissed', 'ReminderSnoozed', 'Escalation'] },
+    }).sort({ timestamp: -1 }).limit(200);
 
-    // In a real MERN app, we'd query the 'ReminderHistory' collection
-    // For now, we return a structured report template
-    console.log(`[Caregiver] Generating adherence report for User: ${userId}`);
+    const count = (t) => logs.filter((l) => l.eventType === t).length;
+    const taken = count('ReminderTaken');
+    const missed = count('ReminderMissed');
 
-    res.status(200).json({
-        userId: userId,
+    // current streak of consecutive taken doses (most recent first)
+    let streak = 0;
+    for (const l of logs.filter((x) => ['ReminderTaken', 'ReminderMissed'].includes(x.eventType))) {
+        if (l.eventType === 'ReminderTaken') streak += 1; else break;
+    }
+    const risk = await calculateRisk(req.params.memberId);
+
+    res.json({
+        memberId: req.params.memberId,
         generatedAt: new Date().toISOString(),
+        periodDays: 30,
         summary: {
-            adherenceRate: "85%", // Mock data
-            onTimePercentage: "78%",
-            missedDoses: 3,
-            escalationEvents: 1,
-            streak: 5
+            adherenceRate: taken + missed ? Math.round((taken / (taken + missed)) * 100) : null,
+            takenDoses: taken, missedDoses: missed, snoozedDoses: count('ReminderSnoozed'),
+            escalationEvents: count('Escalation'), streak, riskLevel: risk.level,
         },
-        logs: [
-            { medicine: "Aspirin", action: "Taken", time: "2026-02-26T08:00:00Z" },
-            { medicine: "Metformin", action: "Snoozed", time: "2026-02-26T09:00:00Z" },
-            { medicine: "Metformin", action: "Taken", time: "2026-02-26T09:15:00Z" }
-        ],
-        optimizationSuggestions: [
-            "Patient frequently snoozes morning doses. Consider moving 9AM dose to 9:30AM."
-        ]
+        logs: logs.slice(0, 50).map((l) => ({ medicine: l.details?.medicine, action: l.eventType, time: l.timestamp })),
+        optimizationSuggestions: await generateInsights(req.params.memberId),
     });
 });
 

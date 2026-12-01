@@ -2,7 +2,9 @@ import mongoose from 'mongoose';
 
 const familyMemberSchema = new mongoose.Schema({
     familyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Family', required: true },
-    name: { type: String, required: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true }, // linked account (grants access)
+    email: { type: String, lowercase: true, trim: true }, // invited account e-mail; linked on first login
+    name: { type: String, required: true, trim: true, maxlength: 120 },
     age: { type: Number },
     relation: { type: String },
     role: {

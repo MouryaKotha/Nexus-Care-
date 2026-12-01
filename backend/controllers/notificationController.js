@@ -4,7 +4,7 @@ import Notification from '../models/Notification.js';
 // @route   GET /api/notifications
 // @access  Private
 const getMyNotifications = async (req, res) => {
-    const notifications = await Notification.find({ user: req.user._id }).sort({ createdAt: -1 });
+    const notifications = await Notification.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(100);
     res.json(notifications);
 };
 
@@ -16,7 +16,7 @@ const markAsRead = async (req, res) => {
 
     if (notification) {
         if (notification.user.toString() !== req.user._id.toString()) {
-            return res.status(401).json({ message: 'Not authorized' });
+            return res.status(404).json({ message: 'Notification not found' });
         }
         notification.read = true;
         await notification.save();
@@ -26,4 +26,9 @@ const markAsRead = async (req, res) => {
     }
 };
 
-export { getMyNotifications, markAsRead };
+const markAllAsRead = async (req, res) => {
+    await Notification.updateMany({ user: req.user._id, read: false }, { read: true });
+    res.json({ message: 'All notifications marked as read' });
+};
+
+export { getMyNotifications, markAsRead, markAllAsRead };

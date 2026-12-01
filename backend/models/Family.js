@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 
 const familySchema = new mongoose.Schema({
     name: { type: String, required: true },
-    primaryGuardian: { type: String, required: true }, // User ID or Email
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    primaryGuardian: { type: String }, // Owner e-mail (display only)
     createdAt: { type: Date, default: Date.now }
 });
 

@@ -1,209 +1,174 @@
 import User from '../models/User.js';
+import {
+    publicUser, issueSession, hashPassword, verifyCredentials, sendVerificationEmail, prepareVerificationEmail,
+    sendPasswordResetEmail, googleVerifier,
+} from '../services/authService.js';
+import { verifyRefreshToken, sha256 } from '../utils/tokens.js';
+import { HttpError, badRequest, conflict } from '../utils/httpError.js';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 
-// @desc    Register a new user
-// @route   POST /api/auth/register
+// POST /api/auth/register
 export const registerUser = async (req, res) => {
-    try {
-        let { 
-            firstName, lastName, email, password, role, phoneNumber, 
-            gender, dateOfBirth, bloodGroup, 
-            specialization, hospital, experienceYears, licenseNumber 
-        } = req.body;
+    const b = req.body;
+    if (await User.exists({ email: b.email })) throw conflict('An account with this email already exists');
 
-        email = email ? email.toLowerCase().trim() : '';
+    const isDoctor = b.role === 'doctor';
+    const user = await User.create({
+        firstName: b.firstName,
+        lastName: b.lastName,
+        email: b.email,
+        password: await hashPassword(b.password),
+        role: b.role, // validated to be patient|doctor - never admin
+        phoneNumber: b.phoneNumber,
+        gender: b.gender,
+        dateOfBirth: b.dateOfBirth,
+        bloodGroup: b.bloodGroup,
+        authProvider: 'local',
+        ...(isDoctor && {
+            specialization: b.specialization,
+            hospital: b.hospital,
+            experienceYears: b.experienceYears,
+            licenseNumber: b.licenseNumber,
+            doctorStatus: 'pending',
+        }),
+    });
 
-        const userExists = await User.findOne({ email });
-        if (userExists) {
-            return res.status(400).json({ message: 'User already exists' });
-        }
-
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
-
-        const user = await User.create({
-            firstName,
-            lastName,
-            email,
-            password: hashedPassword,
-            role: role || 'patient',
-            phoneNumber,
-            gender,
-            dateOfBirth,
-            bloodGroup,
-            specialization: role === 'doctor' ? specialization : undefined,
-            hospital: role === 'doctor' ? hospital : undefined,
-            experienceYears: role === 'doctor' ? experienceYears : undefined,
-            licenseNumber: role === 'doctor' ? licenseNumber : undefined,
-            authProvider: 'local'
-        });
-
-        if (user) {
-            res.status(201).json({
-                _id: user._id,
-                firstName: user.firstName,
-                lastName: user.lastName,
-                email: user.email,
-                role: user.role,
-                token: generateToken(user._id)
-            });
-        } else {
-            res.status(400).json({ message: 'Invalid user data' });
-        }
-    } catch (error) {
-        res.status(500).json({ message: 'Server Error', error: error.message });
-    }
+    const sendMail = prepareVerificationEmail(user);
+    const session = await issueSession(user); // single save (token hashes + session)
+    sendMail().catch(() => {});
+    res.status(201).json(session);
 };
 
-// @desc    Auth user & get token
-// @route   POST /api/auth/login
+// POST /api/auth/login
 export const loginUser = async (req, res) => {
-    try {
-        let { email, password } = req.body;
-        
-        email = email ? email.toLowerCase().trim() : '';
-        console.log(`[Auth] Attempting login for: ${email}`);
-
-        const user = await User.findOne({ email });
-
-        if (!user) {
-            console.log(`[Auth] Failed: Email not registered (${email})`);
-            return res.status(401).json({ message: 'Email not registered' });
-        }
-
-        if (user && user.authProvider === 'google' && !user.password) {
-            return res.status(400).json({ message: 'Please login using Google' });
-        }
-
-        if (user && (await bcrypt.compare(password, user.password))) {
-            const refreshToken = generateRefreshToken(user._id);
-            user.refreshToken = refreshToken;
-            user.lastLogin = new Date();
-            await user.save();
-
-            res.json({
-                _id: user._id,
-                firstName: user.firstName,
-                lastName: user.lastName,
-                email: user.email,
-                role: user.role,
-                avatar: user.avatar || user.profilePic,
-                token: generateToken(user._id),
-                refreshToken
-            });
-        } else {
-            console.log(`[Auth] Failed: Incorrect password for (${email})`);
-            res.status(401).json({ message: 'Incorrect password' });
-        }
-    } catch (error) {
-        console.error(`[Auth] Server Error during login:`, error);
-        res.status(500).json({ message: 'Server Error', error: error.message });
-    }
+    const user = await verifyCredentials(req.body.email, req.body.password);
+    res.json(await issueSession(user));
 };
 
-// @desc    Get user profile
-// @route   GET /api/auth/profile
-export const getUserProfile = async (req, res) => {
-    try {
-        const user = await User.findById(req.user._id).select('-password');
-        if (user) {
-            res.json(user);
-        } else {
-            res.status(404).json({ message: 'User not found' });
-        }
-    } catch (error) {
-        res.status(500).json({ message: 'Server Error', error: error.message });
-    }
-};
-
-// Generate JWT
-const generateToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET || 'nexus_super_secret_key', {
-        expiresIn: '15m', // Short-lived access token
-    });
-};
-
-const generateRefreshToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_REFRESH_SECRET || 'nexus_refresh_secret', {
-        expiresIn: '7d', // Long-lived refresh token
-    });
-};
-
-// @desc    Google Login / Registration
-// @route   POST /api/auth/google-login
+// POST /api/auth/google-login  { credential: <Google ID token> }
 export const googleLogin = async (req, res) => {
-    try {
-        const { email, firstName, lastName, picture } = req.body;
-        
-        let user = await User.findOne({ email });
+    const payload = await googleVerifier.verify(req.body.credential);
+    if (!payload?.email || !payload.email_verified) throw new HttpError(401, 'Google account email is not verified');
 
-        if (!user) {
-            // Register new Google user
-            user = await User.create({
-                firstName,
-                lastName: lastName || '',
-                email,
-                role: 'patient',
-                avatar: picture,
-                authProvider: 'google',
-            });
-        }
+    const email = payload.email.toLowerCase();
+    let user = await User.findOne({ email }).select('+refreshTokenHash');
+    if (user && user.isActive === false) throw new HttpError(403, 'Account disabled');
 
-        const refreshToken = generateRefreshToken(user._id);
-        user.refreshToken = refreshToken;
-        user.lastLogin = new Date();
-        user.avatar = picture || user.avatar; // Update avatar if changed
-        await user.save();
-
-        res.json({
-            _id: user._id,
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            role: user.role,
-            avatar: user.avatar,
-            token: generateToken(user._id),
-            refreshToken
+    if (!user) {
+        user = await User.create({
+            firstName: (payload.given_name || payload.name || 'User').slice(0, 60),
+            lastName: (payload.family_name || '-').slice(0, 60),
+            email,
+            role: 'patient', // never derived from client input
+            avatar: payload.picture,
+            authProvider: 'google',
+            googleId: payload.sub,
+            emailVerified: true,
         });
-    } catch (error) {
-        res.status(500).json({ message: 'Google Auth Error', error: error.message });
+    } else {
+        if (user.googleId && user.googleId !== payload.sub) throw new HttpError(401, 'Google account mismatch');
+        user.googleId = payload.sub;
+        user.emailVerified = true;
+        if (!user.avatar && payload.picture) user.avatar = payload.picture;
     }
+    res.json(await issueSession(user));
 };
 
-// @desc    Refresh Token
-// @route   POST /api/auth/refresh
+// POST /api/auth/refresh  (rotating refresh tokens)
 export const refreshToken = async (req, res) => {
-    const { token } = req.body;
-    if (!token) return res.status(401).json({ message: 'No refresh token provided' });
-
+    const token = req.body.token || req.body.refreshToken;
+    let decoded;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET || 'nexus_refresh_secret');
-        const user = await User.findById(decoded.id);
-
-        if (!user || user.refreshToken !== token) {
-            return res.status(403).json({ message: 'Invalid refresh token' });
-        }
-
-        res.json({
-            token: generateToken(user._id)
-        });
-    } catch (error) {
-        res.status(403).json({ message: 'Refresh token expired or invalid' });
+        decoded = verifyRefreshToken(token);
+    } catch {
+        throw new HttpError(403, 'Refresh token expired or invalid');
     }
+    const user = await User.findById(decoded.id).select('+refreshTokenHash');
+    if (!user || user.isActive === false || !user.refreshTokenHash || user.refreshTokenHash !== sha256(token)) {
+        // Possible token reuse: revoke the stored session.
+        if (user) { user.refreshTokenHash = undefined; await user.save(); }
+        throw new HttpError(403, 'Invalid refresh token');
+    }
+    const session = await issueSession(user);
+    res.json({ token: session.token, refreshToken: session.refreshToken });
 };
 
-// @desc    Logout User
-// @route   POST /api/auth/logout
+// POST /api/auth/logout
 export const logoutUser = async (req, res) => {
-    try {
-        const user = await User.findById(req.user._id);
-        if (user) {
-            user.refreshToken = null;
-            await user.save();
-        }
-        res.json({ message: 'Logged out successfully' });
-    } catch (error) {
-        res.status(500).json({ message: 'Logout Error', error: error.message });
-    }
+    await User.updateOne({ _id: req.user._id }, { $unset: { refreshTokenHash: 1 } });
+    res.json({ message: 'Logged out successfully' });
 };
+
+// GET /api/auth/profile
+export const getUserProfile = async (req, res) => {
+    res.json(req.user);
+};
+
+// PATCH /api/auth/profile
+export const updateProfile = async (req, res) => {
+    const { currentPassword, newPassword, ...fields } = req.body;
+    const user = await User.findById(req.user._id).select('+password');
+
+    const doctorOnly = ['bio', 'hospital', 'specialization', 'consultationFee', 'languages', 'education', 'availableDays', 'slotTimes'];
+    for (const key of Object.keys(fields)) {
+        if (doctorOnly.includes(key) && user.role !== 'doctor') continue;
+        user[key] = fields[key];
+    }
+    if (newPassword) {
+        if (!user.password || !currentPassword || !(await bcrypt.compare(currentPassword, user.password))) {
+            throw badRequest('Current password is incorrect');
+        }
+        user.password = await hashPassword(newPassword);
+        user.refreshTokenHash = undefined; // sign out other sessions
+    }
+    await user.save();
+    res.json(user.toSafeJSON());
+};
+
+// POST /api/auth/verify-email
+export const verifyEmail = async (req, res) => {
+    const user = await User.findOne({
+        emailVerificationTokenHash: sha256(req.body.token),
+        emailVerificationExpires: { $gt: new Date() },
+    }).select('+emailVerificationTokenHash +emailVerificationExpires');
+    if (!user) throw badRequest('Verification link is invalid or has expired');
+    user.emailVerified = true;
+    user.emailVerificationTokenHash = undefined;
+    user.emailVerificationExpires = undefined;
+    await user.save();
+    res.json({ message: 'Email verified successfully' });
+};
+
+// POST /api/auth/resend-verification (authenticated)
+export const resendVerification = async (req, res) => {
+    const user = await User.findById(req.user._id);
+    if (user.emailVerified) return res.json({ message: 'Email already verified' });
+    await sendVerificationEmail(user);
+    res.json({ message: 'Verification email sent' });
+};
+
+// POST /api/auth/forgot-password - always answers the same to avoid account enumeration
+export const forgotPassword = async (req, res) => {
+    const user = await User.findOne({ email: req.body.email });
+    if (user && user.isActive !== false && user.authProvider === 'local') {
+        await sendPasswordResetEmail(user);
+    }
+    res.json({ message: 'If an account exists for that email, a reset link has been sent.' });
+};
+
+// POST /api/auth/reset-password
+export const resetPassword = async (req, res) => {
+    const user = await User.findOne({
+        passwordResetTokenHash: sha256(req.body.token),
+        passwordResetExpires: { $gt: new Date() },
+    }).select('+passwordResetTokenHash +passwordResetExpires +refreshTokenHash');
+    if (!user) throw badRequest('Reset link is invalid or has expired');
+    user.password = await hashPassword(req.body.password);
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpires = undefined;
+    user.refreshTokenHash = undefined; // revoke all sessions
+    await user.save();
+    res.json({ message: 'Password updated. Please log in with your new password.' });
+};
+
+export { publicUser };

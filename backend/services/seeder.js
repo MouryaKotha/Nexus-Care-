@@ -1,44 +1,42 @@
-import mongoose from 'mongoose';
+import logger from '../utils/logger.js';
 import Family from '../models/Family.js';
 import FamilyMember from '../models/FamilyMember.js';
 import HealthTimeline from '../models/HealthTimeline.js';
 
-const seedFamilyData = async () => {
+const seedFamilyData = async (owner) => {
     try {
         // Clear existing demo data (safely)
-        await Family.deleteMany({ name: "Kotha Family Demo" });
-        await FamilyMember.deleteMany({ name: { $in: ["Mourya", "Gokul Kotha", "Leo Kotha"] } });
+        const old = await Family.find({ name: "Demo Family", owner: owner._id }).select('_id');
+        await FamilyMember.deleteMany({ familyId: { $in: old.map(f => f._id) } });
+        await Family.deleteMany({ _id: { $in: old.map(f => f._id) } });
 
         const rootFamily = new Family({
-            _id: new mongoose.Types.ObjectId("65db4f3a1d2e3c4b5a6d7e8f"), // Locked ID for demo
-            name: "Kotha Family Demo",
-            primaryGuardian: "mouryakotha@gmail.com"
+            name: "Demo Family",
+            owner: owner._id,
+            primaryGuardian: owner.email
         });
         await rootFamily.save();
 
         const members = [
             {
-                _id: new mongoose.Types.ObjectId("65db4f3a1d2e3c4b5a6d7e90"),
                 familyId: rootFamily._id,
-                name: "Mourya",
+                name: "Alex",
                 age: 24,
                 relation: "Primary",
                 role: "Primary Guardian",
                 healthProfile: { bloodGroup: "O+", allergies: ["None"], conditions: ["Fit"], medications: ["Multivitamins"] }
             },
             {
-                _id: new mongoose.Types.ObjectId("65db4f3a1d2e3c4b5a6d7e91"),
                 familyId: rootFamily._id,
-                name: "Gokul Kotha",
+                name: "Sam Parent",
                 age: 62,
                 relation: "Parent",
                 role: "Caregiver",
                 healthProfile: { bloodGroup: "B+", allergies: ["Penicillin"], conditions: ["Hypertension"], medications: ["Lisinopril"] }
             },
             {
-                _id: new mongoose.Types.ObjectId("65db4f3a1d2e3c4b5a6d7e92"),
                 familyId: rootFamily._id,
-                name: "Leo Kotha",
+                name: "Leo Child",
                 age: 6,
                 relation: "Child",
                 role: "Viewer",
@@ -58,9 +56,9 @@ const seedFamilyData = async () => {
 
         await HealthTimeline.insertMany(timelineEvents);
 
-        console.log("✅ [Seeder] Advanced Family Ecosystem data seeded successfully.");
+        logger.info("[Seeder] Demo family data seeded");
     } catch (err) {
-        console.error("❌ [Seeder] Error seeding data:", err);
+        logger.error({ msg: err.message }, "[Seeder] Error seeding data"); throw err;
     }
 };
 

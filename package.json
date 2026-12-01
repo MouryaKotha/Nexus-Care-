@@ -1,25 +1,43 @@
 {
-  "name": "hackathon",
+  "name": "nexus-care",
   "version": "1.0.0",
   "type": "module",
-  "main": "eslint.config.js",
+  "main": "backend/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
     "start": "node backend/server.js",
-    "start:modular": "node backend/server.js"
+    "dev": "node --watch backend/server.js",
+    "create-admin": "node backend/scripts/createAdmin.js",
+    "seed:doctors": "node backend/scripts/seed.js doctors",
+    "seed:pharmacy": "node backend/scripts/seed.js pharmacy",
+    "lint": "node --check backend/server.js",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\""
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "description": "AI-powered healthcare platform",
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
+    "google-auth-library": "^11.3.4",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.2.1",
+    "nodemailer": "^10.6.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
     "mongodb-memory-server": "^11.1.0",
-    "mongoose": "^9.2.1"
-  }
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "private": "true",
+  "license": "ISC"
 }

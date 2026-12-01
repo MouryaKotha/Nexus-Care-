@@ -1,15 +1,13 @@
+import mongoose from 'mongoose';
 import { WellnessLog, HabitTracking } from '../models/Wellness.js';
 
 // @desc    Log a new daily wellness check-in
 // @route   POST /api/wellness/log
-// @access  Public (Should be private in production)
+// @access  Private
 export const createLog = async (req, res) => {
     try {
         const { mood, sleep, water, exercise, energy } = req.body;
 
-        if (!mood || sleep == null || water == null || exercise == null || energy == null) {
-            return res.status(400).json({ message: 'Please provide all required fields' });
-        }
 
         // Optional Backend Score Calculation
         let score = 0;

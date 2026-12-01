@@ -1,10 +1,12 @@
 import express from 'express';
-const router = express.Router();
 import { getUserActivity, getUserStats, logActivity } from '../controllers/userController.js';
 import { protect } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { activitySchema } from '../validators/misc.js';
 
-router.get('/activity', protect, getUserActivity);
-router.get('/stats', protect, getUserStats);
-router.post('/activity', protect, logActivity);
-
+const router = express.Router();
+router.use(protect);
+router.get('/activity', getUserActivity);
+router.get('/stats', getUserStats);
+router.post('/activity', validate(activitySchema), logActivity);
 export default router;

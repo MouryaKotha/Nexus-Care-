@@ -8,7 +8,8 @@ const donorSchema = new mongoose.Schema({
     phone: { type: String, required: true },
     location: { type: String, required: true },
     lastDonationDate: { type: Date },
-    available: { type: Boolean, default: true }
+    available: { type: Boolean, default: true },
+    registeredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true }
 }, { timestamps: true });
 
 const Donor = mongoose.model('Donor', donorSchema);

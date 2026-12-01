@@ -1,58 +1,46 @@
-import express from 'express';
-import cors from 'cors';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import 'dotenv/config';
-import connectDB from './config/db.js';
-import aiRoutes from './routes/aiRoutes.js';
-import consultationRoutes from './routes/consultationRoutes.js';
-import appointmentRoutes from './routes/appointmentRoutes.js';
-import wellnessRoutes from './routes/wellnessRoutes.js';
-import authRoutes from './routes/authRoutes.js';
-import reviewRoutes from './routes/reviewRoutes.js';
-import pharmacyRoutes from './routes/pharmacyRoutes.js';
-import blogRoutes from './routes/blogRoutes.js';
-import notificationRoutes from './routes/notificationRoutes.js';
-import userRoutes from './routes/userRoutes.js';
+import config, { assertConfig, configWarnings } from './config/env.js';
+import logger from './utils/logger.js';
 
-const app = express();
-const port = process.env.PORT || 5000;
+// Refuse to start with missing/placeholder production secrets.
+try {
+    assertConfig();
+} catch (err) {
+    // The message lists variable NAMES only, never values.
+    console.error(`\n❌ ${err.message}\nSee .env.example and README.md for the required variables.\n`);
+    process.exit(1);
+}
+for (const w of configWarnings) logger.warn(w);
 
-// Connect to Database
-connectDB();
+const { default: connectDB, disconnectDB } = await import('./config/db.js');
+const { createApp } = await import('./app.js');
 
-// Middleware
-app.use(express.json());
-app.use(cors());
+let db;
+try {
+    db = await connectDB();
+} catch (err) {
+    logger.fatal({ msg: err.message }, 'Could not connect to the database - exiting');
+    process.exit(1);
+}
 
-// Serve Static Frontend Files
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-app.use(express.static(path.join(__dirname, '../')));
+if (config.seedDemoData && db.memory) {
+    const { seedDevData } = await import('./services/devSeed.js');
+    await seedDevData();
+}
 
-// Routes
-app.use('/api/ai', aiRoutes);
-app.use('/api/consultation', consultationRoutes);
-app.use('/api/appointments', appointmentRoutes);
-app.use('/api/wellness', wellnessRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/pharmacy', pharmacyRoutes);
-app.use('/api/blog', blogRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/users', userRoutes);
-
-// Compatibility redirect if needed for old frontend paths (optional)
-app.post('/api/symptom-check', (req, res) => res.redirect(307, '/api/ai/symptom-check'));
-app.post('/api/meditranslate', (req, res) => res.redirect(307, '/api/ai/meditranslate'));
-app.post('/api/escalate', (req, res) => res.redirect(307, '/api/consultation/escalate'));
-app.post('/api/book-consultation', (req, res) => res.redirect(307, '/api/consultation/book-consultation'));
-
-// Fallback for SPA routing
-app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../index.html'));
+const app = createApp();
+const server = app.listen(config.port, () => {
+    logger.info({ port: config.port, env: config.env }, `Nexus Care listening on http://localhost:${config.port}`);
 });
 
-app.listen(port, () => {
-    console.log(`🚀 Modular backend server listening at http://localhost:${port}`);
-});
+const shutdown = async (signal) => {
+    logger.info({ signal }, 'Shutting down');
+    server.close(async () => {
+        await disconnectDB().catch(() => {});
+        await db?.server?.stop().catch(() => {});
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', (err) => logger.error({ err }, 'Unhandled rejection'));

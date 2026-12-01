@@ -1,21 +1,18 @@
-export const getTranslatorPrompt = (text, lang, level) => {
-    return `
-You are a specialized Medical Translator for Nexus Care.
-Your job is to translate and simplify complex medical terminology into plain, easy-to-understand language.
+import { asData, SAFETY_PREAMBLE } from '../promptSafety.js';
 
-TARGET LANGUAGE: ${lang || 'English'}
-COMPREHENSION LEVEL: ${level || 'adult'}
+export const getTranslatorPrompt = (text, lang, level) => `
+You are a specialized Medical Translator for Nexus Care. Translate and simplify complex medical text into plain language.
+${SAFETY_PREAMBLE}
 
-MEDICAL TEXT:
-${text}
+Target language: ${String(lang || 'English').slice(0, 40).replace(/[^\p{L}\p{N} ()-]/gu, '')}
+Comprehension level: ${String(level || 'adult').slice(0, 20).replace(/[^a-z ]/gi, '')}
 
-RULES:
-1. Provide a "Plain Language Explanation" breaking down the complex terms into simple concepts.
-2. Provide a "Key Findings" section using bullet points.
-3. Provide an "Actionable Next Steps" section.
-4. Ensure the entire response is translated accurately into ${lang || 'English'}.
-5. Use Markdown formatting.
+Medical text:
+${asData(text, 8000)}
 
-Translate and simplify the text now.
+Provide, in Markdown and in the target language:
+1. "Plain Language Explanation" - break complex terms into simple concepts.
+2. "Key Findings" - bullet points.
+3. "Actionable Next Steps".
+Do not add information that is not supported by the text. Keep it under 600 words.
 `;
-};

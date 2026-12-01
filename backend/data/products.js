@@ -1,9 +1,4 @@
-import mongoose from 'mongoose';
-import dotenv from 'dotenv';
-import Product from './backend/models/Product.js';
-
-dotenv.config();
-
+// Pharmacy product catalogue used by `npm run seed:pharmacy` and the development seeder.
 const products = [
     // --- MEDICINES (Tablets, Syrups, etc.) ---
     {
@@ -209,22 +204,4 @@ for (let i = 1; i <= 15; i++) {
     });
 }
 
-const seedDB = async () => {
-    try {
-        await mongoose.connect(process.env.MONGODB_URI);
-        console.log('✅ MongoDB Connected for Seeding');
-
-        await Product.deleteMany({});
-        console.log('🗑️ Existing products cleared');
-
-        await Product.insertMany(products);
-        console.log(`🌱 Seeded ${products.length} products across multiple categories`);
-
-        process.exit();
-    } catch (error) {
-        console.error('❌ Seeding error:', error);
-        process.exit(1);
-    }
-};
-
-seedDB();
+export default products;

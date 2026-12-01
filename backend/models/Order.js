@@ -13,7 +13,7 @@ const orderSchema = new mongoose.Schema({
             required: true
         },
         name: String,
-        price: Number,
+        price: Number, // snapshot of the server-side price
         quantity: {
             type: Number,
             default: 1
