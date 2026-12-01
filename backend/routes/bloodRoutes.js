@@ -10,6 +10,7 @@ const router = express.Router();
 router.get('/stock', c.getBloodStock); // public information
 router.use(protect);
 router.post('/donor', validate(donorSchema), c.registerDonor);
+router.get('/donors', c.listDonors);
 router.get('/donor/mine', c.myDonorProfiles);
 router.patch('/donor/:id', validate(idParam, 'params'), validate(donorUpdateSchema), c.updateDonor);
 router.delete('/donor/:id', validate(idParam, 'params'), c.deleteDonor);

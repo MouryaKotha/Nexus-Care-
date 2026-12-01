@@ -109,7 +109,7 @@ export const updateProfile = async (req, res) => {
     const { currentPassword, newPassword, ...fields } = req.body;
     const user = await User.findById(req.user._id).select('+password');
 
-    const doctorOnly = ['bio', 'hospital', 'specialization', 'consultationFee', 'languages', 'education', 'availableDays', 'slotTimes'];
+    const doctorOnly = ['bio', 'hospital', 'specialization', 'consultationFee', 'acceptingPatients', 'contactPhone', 'languages', 'education', 'availableDays', 'slotTimes'];
     for (const key of Object.keys(fields)) {
         if (doctorOnly.includes(key) && user.role !== 'doctor') continue;
         user[key] = fields[key];

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { recordActivity } from '../services/activityService.js';
 import { WellnessLog, HabitTracking } from '../models/Wellness.js';
 
 // @desc    Log a new daily wellness check-in
@@ -39,6 +40,7 @@ export const createLog = async (req, res) => {
         // We wrap in a generic try/catch to gracefully handle if DB isn't connected
         if (mongoose && mongoose.connection.readyState === 1) {
             await newLog.save();
+            await recordActivity(req.user._id, 'Wellness check-in', `Score ${Math.round(score)}/100`);
         }
 
         res.status(201).json({ message: 'Wellness log saved successfully', data: newLog });

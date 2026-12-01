@@ -106,9 +106,9 @@ class NexusNavigation {
 
             const isActive = currentPath === mod.url;
             html += `
-                <a href="${mod.url}" class="sidebar-link ${isActive ? 'active' : ''}">
+                <a href="${escapeHtml(mod.url)}" class="sidebar-link ${isActive ? 'active' : ''}">
                     <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="${mod.icon}" /></svg>
-                    <span class="sidebar-label">${mod.label}</span>
+                    <span class="sidebar-label">${escapeHtml(mod.label)}</span>
                 </a>
             `;
         });
@@ -162,7 +162,7 @@ class NexusNavigation {
         const user = window.authStore ? window.authStore.getUser() : null;
 
         if (isAuthenticated && user) {
-            const avatarUrl = user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0D8ABC&color=fff`;
+            const avatarUrl = user.avatar || `https://ui-avatars.com/api/?name=${escapeHtml(encodeURIComponent(user.name))}&background=0D8ABC&color=fff`;
             navActions.innerHTML = `
                 <div class="flex items-center gap-4">
                     <!-- Notifications -->
@@ -177,12 +177,12 @@ class NexusNavigation {
                     <div class="relative group" id="profileDropdownContainer">
                         <button class="flex items-center gap-2 p-1 pr-3 bg-white rounded-full border border-slate-200 hover:border-blue-300 transition shadow-sm hover:shadow focus:outline-none focus:ring-2 focus:ring-blue-100">
                             <div class="relative">
-                                <img src="${avatarUrl}" alt="${user.name}" class="w-9 h-9 rounded-full object-cover border border-white shadow-sm">
+                                <img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(user.name)}" class="w-9 h-9 rounded-full object-cover border border-white shadow-sm">
                                 <div class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white rounded-full"></div>
                             </div>
                             <div class="hidden md:flex flex-col text-left">
-                                <span class="text-sm font-bold text-gray-900 leading-tight">${user.name}</span>
-                                <span class="text-[10px] font-bold text-blue-600 uppercase tracking-widest">${user.role}</span>
+                                <span class="text-sm font-bold text-gray-900 leading-tight">${escapeHtml(user.name)}</span>
+                                <span class="text-[10px] font-bold text-blue-600 uppercase tracking-widest">${escapeHtml(user.role)}</span>
                             </div>
                             <svg class="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
@@ -191,7 +191,7 @@ class NexusNavigation {
                         <div class="absolute right-0 mt-3 w-64 bg-white/95 backdrop-blur-xl rounded-2xl shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] border border-slate-100 overflow-hidden transform scale-95 opacity-0 pointer-events-none group-hover:scale-100 group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-300 origin-top-right z-[100]">
                             <div class="p-4 bg-gradient-to-br from-blue-600 to-blue-500 text-white">
                                 <p class="text-xs text-blue-100 font-medium mb-0.5">Signed in as</p>
-                                <p class="text-sm font-bold truncate">${user.email}</p>
+                                <p class="text-sm font-bold truncate">${escapeHtml(user.email)}</p>
                             </div>
                             <div class="p-2 space-y-1">
                                 <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-gray-700 rounded-xl hover:bg-blue-50 hover:text-blue-600 transition"><svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg> Dashboard</a>

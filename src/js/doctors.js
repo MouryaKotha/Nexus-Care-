@@ -28,17 +28,22 @@ class DoctorsDirectory {
     /**
      * Load doctors data (simulated API call)
      */
-    loadDoctors() {
-        // Show loading state
+    async loadDoctors() {
         this.showLoadingState();
-
-        // Simulate API delay
-        setTimeout(() => {
+        try {
+            // Doctors come from the database (approved doctor accounts only)
+            const res = await nexusFetch('/api/doctors?limit=100', { redirectOnAuthFail: false });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            this.doctors = (await res.json()).doctors || [];
+        } catch (err) {
+            // Server unreachable (e.g. page opened without the backend): show the bundled demo directory
+            console.warn('Doctor API unavailable - showing offline demo directory.', err);
             this.doctors = this.generateSampleDoctors();
-            this.filteredDoctors = [...this.doctors];
-            this.renderDoctors();
-            this.updateResultsCount();
-        }, 1000);
+            this.offlineDemo = true;
+        }
+        this.filteredDoctors = [...this.doctors];
+        this.renderDoctors();
+        this.updateResultsCount();
     }
 
     /**
@@ -713,26 +718,26 @@ class DoctorsDirectory {
         }
 
         const doctorsHTML = this.filteredDoctors.map(doctor => `
-            <div class="doctor-card" data-doctor-id="${doctor.id}">
+            <div class="doctor-card" data-doctor-id="${escapeHtml(doctor.id)}">
                 <div class="doctor-card-content">
                     <div class="doctor-avatar">
-                        <img src="${doctor.image}" alt="Dr. ${doctor.name}" onerror="this.src='https://via.placeholder.com/100x100?text=Dr'">
+                        <img src="${escapeHtml(doctor.image)}" alt="Dr. ${escapeHtml(doctor.name)}" onerror="this.src='https://via.placeholder.com/100x100?text=Dr'">
                     </div>
                     <div class="doctor-info">
-                        <h3 class="doctor-name">${doctor.name}</h3>
-                        <p class="doctor-specialty">${doctor.specialty}</p>
+                        <h3 class="doctor-name">${escapeHtml(doctor.name)}</h3>
+                        <p class="doctor-specialty">${escapeHtml(doctor.specialty)}</p>
                         <div class="doctor-location">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
                                 <circle cx="12" cy="10" r="3"/>
                             </svg>
-                            ${doctor.location}
+                            ${escapeHtml(doctor.location)}
                         </div>
                         <div class="doctor-rating">
                             <div class="rating-stars">
-                                ${this.generateStarRating(doctor.rating)}
+                                ${escapeHtml(this.generateStarRating(doctor.rating))}
                             </div>
-                            <span class="rating-text">${doctor.rating} (${doctor.reviewCount} reviews)</span>
+                            <span class="rating-text">${escapeHtml(doctor.rating)} (${escapeHtml(doctor.reviewCount)} reviews)</span>
                         </div>
                         <div class="availability-indicator">
                             <div class="availability-dot ${doctor.availability === 'available' ? '' : 'unavailable'}"></div>
@@ -741,10 +746,10 @@ class DoctorsDirectory {
                             </span>
                         </div>
                         <div class="doctor-actions">
-                            <button class="btn btn-outline btn-small" onclick="doctorsDirectory.viewDoctorProfile(${doctor.id})">
+                            <button class="btn btn-outline btn-small" onclick="doctorsDirectory.viewDoctorProfile(${jsArg(doctor.id)})">
                                 View Profile
                             </button>
-                            <button class="btn btn-primary btn-small" onclick="doctorsDirectory.bookAppointment(${doctor.id})" 
+                            <button class="btn btn-primary btn-small" onclick="doctorsDirectory.bookAppointment(${jsArg(doctor.id)})" 
                                     ${doctor.availability !== 'available' ? 'disabled' : ''}>
                                 Book Appointment
                             </button>
@@ -830,7 +835,7 @@ class DoctorsDirectory {
      */
     viewDoctorProfile(doctorId) {
         // Store doctor data in sessionStorage for the profile page
-        const doctor = this.doctors.find(d => d.id === parseInt(doctorId));
+        const doctor = this.doctors.find(d => String(d.id) === String(doctorId));
         if (doctor) {
             sessionStorage.setItem('selectedDoctor', JSON.stringify(doctor));
             window.location.href = 'doctor-profile.html';
@@ -841,7 +846,7 @@ class DoctorsDirectory {
      * Book appointment with doctor
      */
     bookAppointment(doctorId) {
-        const doctor = this.doctors.find(d => d.id === parseInt(doctorId));
+        const doctor = this.doctors.find(d => String(d.id) === String(doctorId));
         if (doctor && doctor.availability === 'available') {
             // Store selected doctor for pre-filling appointment form
             sessionStorage.setItem('selectedDoctor', JSON.stringify(doctor));
@@ -882,10 +887,10 @@ class DoctorsDirectory {
      */
     showNotification(message, type = 'info') {
         const notification = document.createElement('div');
-        notification.className = `notification notification-${type}`;
+        notification.className = `notification notification-${escapeHtml(type)}`;
         notification.innerHTML = `
             <div class="notification-content">
-                <span class="notification-message">${message}</span>
+                <span class="notification-message">${escapeHtml(message)}</span>
                 <button class="notification-close">&times;</button>
             </div>
         `;
@@ -896,7 +901,7 @@ class DoctorsDirectory {
             top: 20px;
             right: 20px;
             padding: 16px 24px;
-            background: ${this.getNotificationColor(type)};
+            background: ${escapeHtml(this.getNotificationColor(type))};
             color: white;
             border-radius: 8px;
             box-shadow: var(--shadow-lg);

@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadArticles() {
     const grid = document.getElementById('blogGrid');
     try {
-        const res = await fetch('/api/blog');
+        const res = await nexusFetch('/api/blog', { redirectOnAuthFail: false });
         const articles = await res.json();
 
         if (!Array.isArray(articles) || articles.length === 0) {
@@ -47,16 +47,16 @@ function renderArticleCard(a) {
     return `
         <div class="blog-card flex flex-col">
             <div class="relative h-64 overflow-hidden">
-                <img src="${a.image}" class="w-full h-full object-cover">
-                <span class="absolute top-4 left-4 category-badge px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider">${a.category}</span>
+                <img src="${escapeHtml(a.image)}" class="w-full h-full object-cover">
+                <span class="absolute top-4 left-4 category-badge px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider">${escapeHtml(a.category)}</span>
             </div>
             <div class="p-8 flex-1 flex flex-col">
                 <div class="flex items-center gap-3 mb-4 text-xs font-bold text-gray-400">
-                    <span>${a.readTime} Read</span>
+                    <span>${escapeHtml(a.readTime)} Read</span>
                     <span>•</span>
-                    <span>${a.author || 'Nexus Team'}</span>
+                    <span>${escapeHtml(a.author || 'Nexus Team')}</span>
                 </div>
-                <h3 class="text-2xl font-black text-gray-900 mb-4 leading-tight hover:text-blue-600 transition cursor-pointer">${a.title}</h3>
+                <h3 class="text-2xl font-black text-gray-900 mb-4 leading-tight hover:text-blue-600 transition cursor-pointer">${escapeHtml(a.title)}</h3>
                 <div class="mt-auto pt-6 flex items-center justify-between border-t border-gray-100">
                     <button class="text-blue-600 font-black text-sm hover:translate-x-2 transition inline-flex items-center gap-2">
                         Read Story

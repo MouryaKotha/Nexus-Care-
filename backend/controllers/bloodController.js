@@ -2,7 +2,7 @@ import Donor from '../models/Donor.js';
 import BloodRequest from '../models/BloodRequest.js';
 import BloodStock from '../models/BloodStock.js';
 import { escapeRegex } from '../validators/common.js';
-import { forbidden, notFound } from '../utils/httpError.js';
+import { badRequest, forbidden, notFound } from '../utils/httpError.js';
 
 // Key: recipient blood type -> compatible donor blood types
 export const compatibilityMap = {
@@ -16,9 +16,22 @@ export const compatibilityMap = {
     'O-': ['O-'],
 };
 
+const MIN_DAYS_BETWEEN_DONATIONS = 90;
+export const isEligible = (donor, now = Date.now()) =>
+    donor.available !== false && (!donor.lastDonationDate || (now - new Date(donor.lastDonationDate).getTime()) / 86400000 >= MIN_DAYS_BETWEEN_DONATIONS);
+
 export const registerDonor = async (req, res) => {
+    if (req.body.lastDonationDate && !isEligible({ lastDonationDate: req.body.lastDonationDate })) {
+        throw badRequest(`Donors must wait ${MIN_DAYS_BETWEEN_DONATIONS} days between donations`);
+    }
     const donor = await Donor.create({ ...req.body, registeredBy: req.user._id });
     res.status(201).json({ success: true, data: donor });
+};
+
+// All currently eligible donors (contact details: authenticated users only)
+export const listDonors = async (req, res) => {
+    const donors = await Donor.find({ available: true }).select('-registeredBy').sort({ createdAt: -1 }).limit(200);
+    res.json({ success: true, data: donors.filter((d) => isEligible(d)) });
 };
 
 export const myDonorProfiles = async (req, res) => {
@@ -75,5 +88,5 @@ export const matchDonors = async (req, res) => {
         location: { $regex: escapeRegex(location), $options: 'i' },
         available: true,
     }).select('-registeredBy').limit(100);
-    res.status(200).json({ success: true, data: donors });
+    res.status(200).json({ success: true, data: donors.filter((d) => isEligible(d)) });
 };

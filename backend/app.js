@@ -107,6 +107,9 @@ export function createApp() {
     app.get('/api/health', health);
     app.get('/healthz', health);
 
+    // Public, non-secret client configuration
+    app.get('/api/config', (req, res) => res.json({ googleClientId: config.google.clientId || null }));
+
     // ---- API ----
     app.use('/api', generalLimiter);
     app.use('/api/auth', authRoutes);

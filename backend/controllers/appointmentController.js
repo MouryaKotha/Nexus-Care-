@@ -1,6 +1,7 @@
 import Appointment from '../models/Appointment.js';
 import { findApprovedDoctor, displayName } from '../services/doctorService.js';
 import { notifyUser } from '../services/notificationService.js';
+import { recordActivity } from '../services/activityService.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/httpError.js';
 
 const isParticipant = (appt, user) =>
@@ -62,6 +63,7 @@ export const book = async (req, res) => {
     await notifyUser(req.user._id, { title: 'Appointment requested', message: `Your appointment with ${doctorName} on ${b.date} at ${b.time} is awaiting confirmation.`, type: 'Appointment' });
     if (doctorId) await notifyUser(doctorId, { title: 'New appointment request', message: `${b.name} requested ${b.date} at ${b.time}.`, type: 'Appointment' });
 
+    await recordActivity(req.user._id, 'Appointment booked', `With ${doctorName} on ${b.date} at ${b.time}`);
     res.status(201).json({ message: 'Appointment booked successfully', data: appt });
 };
 
@@ -85,6 +87,7 @@ export const cancel = async (req, res) => {
     if (!ACTIVE.includes(appt.status)) throw badRequest(`A ${appt.status} appointment cannot be cancelled`);
     setStatus(appt, 'cancelled', req.user, req.body.reason);
     await appt.save();
+    await recordActivity(req.user._id, 'Appointment cancelled', `${appt.doctor} on ${appt.date} at ${appt.time}`);
     const other = isPatientOf(appt, req.user) && String(appt.user) === String(req.user._id) ? appt.doctorId : appt.user;
     await notifyUser(other, { title: 'Appointment cancelled', message: `Appointment on ${appt.date} at ${appt.time} was cancelled.`, type: 'Appointment' });
     res.json(appt);

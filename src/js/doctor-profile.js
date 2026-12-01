@@ -72,6 +72,20 @@ class DoctorProfile {
             };
         }
         this.renderDoctorProfile();
+        this.refreshFromApi();
+    }
+
+    /** Re-load the selected doctor from the database so the profile is never stale. */
+    async refreshFromApi() {
+        const id = String(this.doctor && this.doctor.id);
+        if (!/^[a-f0-9]{24}$/i.test(id)) return;
+        try {
+            const res = await nexusFetch(`/api/doctors/${id}`, { redirectOnAuthFail: false });
+            if (!res.ok) return;
+            this.doctor = await res.json();
+            sessionStorage.setItem('selectedDoctor', JSON.stringify(this.doctor));
+            this.renderDoctorProfile();
+        } catch (e) { /* keep cached data */ }
     }
 
     renderDoctorProfile() {
@@ -94,29 +108,29 @@ class DoctorProfile {
         if (!headerContainer) return;
         const headerHTML = `
             <div class="doctor-header-content">
-                <img src="${this.doctor.image}" alt="${this.doctor.name}" class="doctor-photo" onerror="this.src='https://via.placeholder.com/150x150?text=Dr'">
+                <img src="${escapeHtml(this.doctor.image)}" alt="${escapeHtml(this.doctor.name)}" class="doctor-photo" onerror="this.src='https://via.placeholder.com/150x150?text=Dr'">
                 <div class="doctor-basic-info">
-                    <h1>${this.doctor.name}</h1>
-                    <p class="doctor-title">${this.doctor.specialty}</p>
+                    <h1>${escapeHtml(this.doctor.name)}</h1>
+                    <p class="doctor-title">${escapeHtml(this.doctor.specialty)}</p>
                     <div class="doctor-meta">
                         <div class="meta-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                            ${this.doctor.location}
+                            ${escapeHtml(this.doctor.location)}
                         </div>
                         <div class="meta-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6"/></svg>
-                            ${this.doctor.experience} years experience
+                            ${escapeHtml(this.doctor.experience)} years experience
                         </div>
                         <div class="meta-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
-                            ${this.doctor.education}
+                            ${escapeHtml(this.doctor.education)}
                         </div>
                     </div>
                     <div class="doctor-rating">
                         <div class="rating-stars">
-                            ${this.generateStarRating(this.doctor.rating)}
+                            ${escapeHtml(this.generateStarRating(this.doctor.rating))}
                         </div>
-                        <span class="rating-info">${this.doctor.rating} out of 5 (${this.doctor.reviewCount} reviews)</span>
+                        <span class="rating-info">${escapeHtml(this.doctor.rating)} out of 5 (${escapeHtml(this.doctor.reviewCount)} reviews)</span>
                     </div>
                 </div>
                 <div class="header-actions">
@@ -138,11 +152,11 @@ class DoctorProfile {
         const aboutContainer = document.getElementById('doctorAbout');
         if (!aboutContainer) return;
         aboutContainer.innerHTML = `
-            <p>${this.doctor.bio}</p>
+            <p>${escapeHtml(this.doctor.bio)}</p>
             <div class="languages-spoken">
                 <h4>Languages Spoken:</h4>
                 <div class="language-tags">
-                    ${this.doctor.languages.map(lang => `<span class="language-tag">${lang}</span>`).join('')}
+                    ${this.doctor.languages.map(lang => `<span class="language-tag">${escapeHtml(lang)}</span>`).join('')}
                 </div>
             </div>
         `;
@@ -153,9 +167,9 @@ class DoctorProfile {
         if (!educationContainer) return;
         const educationHTML = this.doctor.education_details.map(edu => `
             <div class="education-item">
-                <div class="education-degree">${edu.degree}</div>
-                <div class="education-institution">${edu.institution}</div>
-                <div class="education-year">${edu.year}</div>
+                <div class="education-degree">${escapeHtml(edu.degree)}</div>
+                <div class="education-institution">${escapeHtml(edu.institution)}</div>
+                <div class="education-year">${escapeHtml(edu.year)}</div>
             </div>
         `).join('');
         educationContainer.innerHTML = educationHTML;
@@ -165,7 +179,7 @@ class DoctorProfile {
                 <div class="certifications-section">
                     <h4>Board Certifications & Credentials:</h4>
                     <ul class="certifications-list">
-                        ${this.doctor.certifications.map(cert => `<li>${cert}</li>`).join('')}
+                        ${this.doctor.certifications.map(cert => `<li>${escapeHtml(cert)}</li>`).join('')}
                     </ul>
                 </div>
             `;
@@ -177,7 +191,7 @@ class DoctorProfile {
         const specialtiesContainer = document.getElementById('doctorSpecialties');
         if (!specialtiesContainer) return;
         const specialtiesHTML = this.doctor.services.map(service => `
-            <div class="specialty-item">${service}</div>
+            <div class="specialty-item">${escapeHtml(service)}</div>
         `).join('');
         specialtiesContainer.innerHTML = specialtiesHTML;
     }
@@ -191,8 +205,8 @@ class DoctorProfile {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
                 </div>
                 <div class="award-info">
-                    <div class="award-title">${award.title} (${award.year})</div>
-                    <div class="award-description">${award.description}</div>
+                    <div class="award-title">${escapeHtml(award.title)} (${escapeHtml(award.year)})</div>
+                    <div class="award-description">${escapeHtml(award.description)}</div>
                 </div>
             </div>
         `).join('');
@@ -207,21 +221,21 @@ class DoctorProfile {
                 <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                 <div class="contact-details">
                     <span class="contact-label">Phone</span>
-                    <a href="tel:${this.doctor.phone}" class="contact-value">${this.doctor.phone}</a>
+                    <a href="tel:${escapeHtml(this.doctor.phone)}" class="contact-value">${escapeHtml(this.doctor.phone)}</a>
                 </div>
             </div>
             <div class="contact-item">
                 <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 <div class="contact-details">
                     <span class="contact-label">Email</span>
-                    <a href="mailto:${this.doctor.email}" class="contact-value">${this.doctor.email}</a>
+                    <a href="mailto:${escapeHtml(this.doctor.email)}" class="contact-value">${escapeHtml(this.doctor.email)}</a>
                 </div>
             </div>
             <div class="contact-item">
                 <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 <div class="contact-details">
                     <span class="contact-label">Location</span>
-                    <span class="contact-value">${this.doctor.location}</span>
+                    <span class="contact-value">${escapeHtml(this.doctor.location)}</span>
                 </div>
             </div>
         `;
@@ -233,8 +247,8 @@ class DoctorProfile {
         if (!hoursContainer) return;
         const hoursHTML = this.doctor.office_hours.map(day => `
             <div class="hours-day">
-                <span class="day-name">${day.day}</span>
-                <span class="day-hours ${day.closed ? 'closed' : ''}">${day.hours}</span>
+                <span class="day-name">${escapeHtml(day.day)}</span>
+                <span class="day-hours ${day.closed ? 'closed' : ''}">${escapeHtml(day.hours)}</span>
             </div>
         `).join('');
         hoursContainer.innerHTML = hoursHTML;
@@ -244,13 +258,13 @@ class DoctorProfile {
         const insuranceContainer = document.getElementById('doctorInsurance');
         if (!insuranceContainer) return;
         const insuranceHTML = this.doctor.insurance_accepted.map(insurance => `
-            <div class="insurance-item">${insurance}</div>
+            <div class="insurance-item">${escapeHtml(insurance)}</div>
         `).join('');
         insuranceContainer.innerHTML = insuranceHTML;
     }
 
     updatePageTitle() {
-        document.title = `${this.doctor.name} - Nexus Care`;
+        document.title = `${escapeHtml(this.doctor.name)} - Nexus Care`;
     }
 
     generateStarRating(rating) {

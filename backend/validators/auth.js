@@ -47,6 +47,8 @@ export const updateProfileSchema = z.object({
     hospital: optionalText(150),
     specialization: optionalText(100),
     consultationFee: z.coerce.number().min(0).max(100000).optional(),
+    acceptingPatients: z.boolean().optional(),
+    contactPhone: phone.optional(),
     languages: z.array(text(30)).max(10).optional(),
     education: z.array(text(150)).max(10).optional(),
     availableDays: z.array(z.enum(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])).max(7).optional(),

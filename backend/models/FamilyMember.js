@@ -6,6 +6,7 @@ const familyMemberSchema = new mongoose.Schema({
     email: { type: String, lowercase: true, trim: true }, // invited account e-mail; linked on first login
     name: { type: String, required: true, trim: true, maxlength: 120 },
     age: { type: Number },
+    gender: { type: String, trim: true, maxlength: 30 },
     relation: { type: String },
     role: {
         type: String,

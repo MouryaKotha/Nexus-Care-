@@ -13,9 +13,7 @@ async function fetchNotifications(user) {
     if (!badge || !list) return;
 
     try {
-        const res = await fetch('/api/notifications', {
-            headers: { 'Authorization': `Bearer ${user.token}` }
-        });
+        const res = await nexusFetch('/api/notifications', { redirectOnAuthFail: false });
         const notifications = await res.json();
 
         if (!Array.isArray(notifications) || notifications.length === 0) {
@@ -33,14 +31,14 @@ async function fetchNotifications(user) {
         }
 
         list.innerHTML = notifications.map(n => `
-            <div class="p-4 border-b border-slate-50 hover:bg-slate-50 transition cursor-pointer ${n.read ? 'opacity-60' : ''}" onclick="markNotificationRead('${n._id}')">
+            <div class="p-4 border-b border-slate-50 hover:bg-slate-50 transition cursor-pointer ${n.read ? 'opacity-60' : ''}" onclick="markNotificationRead('${escapeHtml(n._id)}')">
                 <div class="flex gap-3">
                     <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 flex-shrink-0">
                         ${getNotificationIcon(n.type)}
                     </div>
                     <div>
-                        <p class="text-sm font-bold text-gray-900 mb-0.5">${n.title}</p>
-                        <p class="text-xs text-gray-500 leading-relaxed mb-2">${n.message}</p>
+                        <p class="text-sm font-bold text-gray-900 mb-0.5">${escapeHtml(n.title)}</p>
+                        <p class="text-xs text-gray-500 leading-relaxed mb-2">${escapeHtml(n.message)}</p>
                         <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">${new Date(n.createdAt).toLocaleDateString()}</p>
                     </div>
                 </div>
@@ -69,10 +67,7 @@ async function markNotificationRead(id) {
     if (!user) return;
 
     try {
-        await fetch(`/api/notifications/${id}/read`, {
-            method: 'PUT',
-            headers: { 'Authorization': `Bearer ${user.token}` }
-        });
+        await nexusFetch(`/api/notifications/${id}/read`, { method: 'PUT', redirectOnAuthFail: false });
         fetchNotifications(user);
     } catch (err) {
         console.error('Mark read error:', err);

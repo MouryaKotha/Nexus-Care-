@@ -347,14 +347,8 @@ class WellnessMentor {
     // ─── Backend Sync (Modular Extension) ───────────────────
     async syncBackend(logData) {
         try {
-            await fetch('/api/wellness/log', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': window.authStore ? `Bearer ${window.authStore.token}` : ''
-                },
-                body: JSON.stringify(logData)
-            });
+            if (!localStorage.getItem('nexus_token')) return; // local-only mode when logged out
+            await nexusFetch('/api/wellness/log', { method: 'POST', redirectOnAuthFail: false, body: JSON.stringify(logData) });
         } catch (error) {
             console.info("Wellness Mentor: Backend offline, data saved locally.");
         }

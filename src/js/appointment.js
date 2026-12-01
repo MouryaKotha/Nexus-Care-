@@ -47,6 +47,12 @@ class AppointmentBooking {
             });
         }
 
+        this.prefillSelectedDoctor();
+
+        // Department -> doctors (real availability per doctor)
+        document.getElementById('department')?.addEventListener('change', (e) => this.loadDoctorsForDepartment(e.target.value));
+        document.getElementById('doctorSelect')?.addEventListener('change', () => { this.selectedTime = null; if (this.selectedDate) this.loadAvailableTimeSlots(this.selectedDate); });
+
         // Time slot selection
         document.addEventListener('click', (e) => {
             if (e.target.classList.contains('time-slot')) {
@@ -68,11 +74,10 @@ class AppointmentBooking {
                 // Show a loading state to the user
                 this.setLoadingState(true);
 
-                // Wait for the submission to complete
-                await this.submitAppointmentData();
-
-                // Hide the loading state and proceed to the next step
+                // Wait for the submission to complete; stay on this step if the booking failed
+                const booked = await this.submitAppointmentData();
                 this.setLoadingState(false);
+                if (!booked) return;
             }
 
             if (currentStepNum < this.totalSteps) {
@@ -87,67 +92,101 @@ class AppointmentBooking {
         }
     }
 
+    /** Pre-selects the doctor chosen on the directory / profile page. */
+    async prefillSelectedDoctor() {
+        let doc;
+        try { doc = JSON.parse(sessionStorage.getItem('selectedDoctor') || 'null'); } catch (e) { return; }
+        if (!doc || !/^[a-f0-9]{24}$/i.test(String(doc.id))) return;
+        const dept = document.getElementById('department');
+        const wanted = [...dept.options].find((o) => o.text.toLowerCase() === String(doc.specialty || '').toLowerCase());
+        if (!wanted) return;
+        dept.value = wanted.value;
+        await this.loadDoctorsForDepartment(wanted.value);
+        const select = document.getElementById('doctorSelect');
+        if ([...select.options].some((o) => o.value === doc.id)) select.value = doc.id;
+    }
+
+    /** Local calendar date as YYYY-MM-DD (the server stores plain dates). */
+    isoDate(d) {
+        const x = new Date(d);
+        return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    }
+
     /**
-     * Sends the form data to the Google Apps Script web app and local modular backend.
+     * Saves the appointment through the API. Returns true only if the server accepted the booking.
+     * (A copy of the booking is also sent to the clinic's Google Sheet after a successful save.)
      */
     async submitAppointmentData() {
         const scriptUrl = 'https://script.google.com/macros/s/AKfycbxL8zJH6K3g84XM2RZ-yT73Oe8Oo5Nvsjtua3BDsUhFwJuXVAlIdaK4smGDx1S7iHk0yA/exec';
-        const localBackendUrl = '/api/appointments/book';
+
+        if (!window.authStore || !window.authStore.isAuthenticated()) {
+            this.showNotification('Please log in to book an appointment.', 'error');
+            setTimeout(() => { window.location.href = 'login.html?next=appointment.html'; }, 1200);
+            return false;
+        }
+
+        const doctorSelect = document.getElementById('doctorSelect');
+        const doctorId = doctorSelect && doctorSelect.value ? doctorSelect.value : undefined;
+        const doctorLabel = doctorSelect && doctorSelect.value ? doctorSelect.options[doctorSelect.selectedIndex].text : undefined;
+        const departmentLabel = this.departmentLabel(this.formData.department);
+
+        const backendData = {
+            name: `${this.formData.firstName} ${this.formData.lastName}`.trim(),
+            email: this.formData.email,
+            doctor: doctorLabel || departmentLabel,
+            ...(doctorId && { doctorId }),
+            date: this.isoDate(this.formData.selectedDate),
+            time: this.formData.selectedTime,
+            symptoms: this.formData.reasonForVisit,
+        };
 
         try {
-            // Log for debugging
-            console.log('Final Form Data:', this.formData);
+            const response = await nexusFetch('/api/appointments/book', { method: 'POST', body: JSON.stringify(backendData) });
+            const result = await response.json().catch(() => ({}));
 
-            // 1. Submit to Google Sheets (Updated URL and format)
-            const sheetsData = {
-                name: `${this.formData.firstName} ${this.formData.lastName}`,
-                email: this.formData.email,
-                doctor: this.formData.department || 'General Medicine',
-                date: this.formData.selectedDate,
-                time: this.formData.selectedTime,
-                symptoms: this.formData.reasonForVisit
-            };
-
-            fetch(scriptUrl, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(sheetsData),
-            }).catch(err => console.error('Google Sheets submission failed:', err));
-
-            // 2. Submit to local MongoDB Backend (New)
-            const backendData = {
-                name: `${this.formData.firstName} ${this.formData.lastName}`,
-                email: this.formData.email,
-                doctor: this.formData.department || 'General Medicine',
-                date: this.formData.selectedDate,
-                time: this.formData.selectedTime,
-                symptoms: this.formData.reasonForVisit
-            };
-
-            const response = await fetch(localBackendUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': window.authStore ? `Bearer ${window.authStore.token}` : ''
-                },
-                body: JSON.stringify(backendData),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                console.log('Appointment saved to MongoDB:', data);
-            } else {
-                console.error('Failed to save to MongoDB:', await response.text());
-                // We proceed anyway since the local backend might not be running in all environments
+            if (!response.ok) {
+                const detail = result.details ? result.details.map((d) => d.message).join(', ') : result.message;
+                this.showNotification(response.status === 409
+                    ? 'That time slot was just taken. Please choose another time.'
+                    : `Could not book the appointment: ${detail || 'please try again.'}`, 'error');
+                if (response.status === 409 && this.selectedDate) this.loadAvailableTimeSlots(this.selectedDate);
+                return false;
             }
 
-            console.log('Form data submission processes initiated.');
-
+            this.bookedAppointment = result.data;
+            // Optional copy to the clinic's Google Sheet (fire and forget)
+            fetch(scriptUrl, {
+                method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: backendData.name, email: backendData.email, doctor: backendData.doctor, date: backendData.date, time: backendData.time, symptoms: backendData.symptoms }),
+            }).catch((err) => console.error('Google Sheets submission failed:', err));
+            return true;
         } catch (error) {
             console.error('Error submitting form data:', error);
-            this.showNotification('Failed to save appointment details locally. Please try again.', 'warning');
+            this.showNotification('Could not reach the server. Please try again.', 'error');
+            return false;
         }
+    }
+
+    departmentLabel(value) {
+        return ({ general: 'General Medicine', cardiology: 'Cardiology', pediatrics: 'Pediatrics', neurology: 'Neurology', orthopedics: 'Orthopedics', oncology: 'Oncology' })[value] || 'General Medicine';
+    }
+
+    /** Fills the doctor dropdown with approved doctors of the selected department. */
+    async loadDoctorsForDepartment(value) {
+        const group = document.getElementById('doctorGroup');
+        const select = document.getElementById('doctorSelect');
+        if (!group || !select) return;
+        select.innerHTML = '<option value="">Any available doctor</option>';
+        group.style.display = 'none';
+        try {
+            const res = await nexusFetch(`/api/doctors?specialization=${encodeURIComponent(this.departmentLabel(value))}&limit=50`, { redirectOnAuthFail: false });
+            const data = await res.json();
+            if (res.ok && data.doctors && data.doctors.length) {
+                select.innerHTML += data.doctors.map((d) => `<option value="${escapeHtml(d._id)}">${escapeHtml(d.name)}</option>`).join('');
+                group.style.display = '';
+            }
+        } catch (e) { /* department-only booking remains possible */ }
+        if (this.selectedDate) this.loadAvailableTimeSlots(this.selectedDate);
     }
 
     /**
@@ -478,47 +517,39 @@ class AppointmentBooking {
     /**
      * Load available time slots for selected date
      */
-    loadAvailableTimeSlots(date) {
+    async loadAvailableTimeSlots(date) {
         const timeSlotsContainer = document.getElementById('timeSlots');
         if (!timeSlotsContainer) return;
-
-        // Show loading state
         timeSlotsContainer.innerHTML = '<div class="loading-state"><div class="loader"></div><p>Loading available times...</p></div>';
 
-        // Simulate API call delay
-        setTimeout(() => {
-            const timeSlots = this.generateTimeSlots(date);
-            this.renderTimeSlots(timeSlots);
-        }, 800);
+        const doctorId = document.getElementById('doctorSelect')?.value;
+        if (doctorId) {
+            // Real availability from the server (the doctor's slots minus already booked ones)
+            try {
+                const res = await nexusFetch(`/api/doctors/${doctorId}/slots?date=${this.isoDate(date)}`, { redirectOnAuthFail: false });
+                const data = await res.json();
+                if (res.ok) {
+                    this.renderTimeSlots(data.available.map((t) => ({ time: t, available: true, formatted: t })));
+                    return;
+                }
+            } catch (e) { /* fall through to generic slots */ }
+        }
+        this.renderTimeSlots(this.generateTimeSlots(date));
     }
 
-    /**
-     * Generate time slots for a given date
-     */
+    /** Generic clinic hours (used when no specific doctor is chosen). */
     generateTimeSlots(date) {
         const slots = [];
         const dayOfWeek = date.getDay();
-
-        // Weekend has different hours
         const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
         const startHour = isWeekend ? 9 : 8;
         const endHour = isWeekend ? 14 : 17;
-
         for (let hour = startHour; hour < endHour; hour++) {
             for (let minute = 0; minute < 60; minute += 30) {
-                const time = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-
-                // Simulate some unavailable slots
-                const isAvailable = Math.random() > 0.3;
-
-                slots.push({
-                    time: time,
-                    available: isAvailable,
-                    formatted: this.formatTime(hour, minute)
-                });
+                const formatted = this.formatTime(hour, minute);
+                slots.push({ time: formatted, available: true, formatted });
             }
         }
-
         return slots;
     }
 
@@ -547,7 +578,7 @@ class AppointmentBooking {
         const slotsHTML = slots.map(slot => `
             <button type="button" 
                     class="time-slot ${slot.available ? '' : 'unavailable'}" 
-                    data-time="${slot.time}"
+                    data-time="${escapeHtml(slot.time)}"
                     ${!slot.available ? 'disabled' : ''}>
                 ${slot.formatted}
             </button>
@@ -586,22 +617,20 @@ class AppointmentBooking {
             day: 'numeric'
         });
 
-        const timeSlot = this.selectedTime;
-        const [hour, minute] = timeSlot.split(':');
-        const formattedTime = this.formatTime(parseInt(hour), parseInt(minute));
+        const formattedTime = this.selectedTime;
 
         const confirmationHTML = `
             <div class="detail-row">
                 <span class="detail-label">Patient Name:</span>
-                <span class="detail-value">${this.formData.firstName} ${this.formData.lastName}</span>
+                <span class="detail-value">${escapeHtml(this.formData.firstName)} ${escapeHtml(this.formData.lastName)}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">Email:</span>
-                <span class="detail-value">${this.formData.email}</span>
+                <span class="detail-value">${escapeHtml(this.formData.email)}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">Phone:</span>
-                <span class="detail-value">${this.formData.phone}</span>
+                <span class="detail-value">${escapeHtml(this.formData.phone)}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">Date:</span>
@@ -613,22 +642,22 @@ class AppointmentBooking {
             </div>
             <div class="detail-row">
                 <span class="detail-label">Type:</span>
-                <span class="detail-value">${this.formData.appointmentType || 'General Consultation'}</span>
+                <span class="detail-value">${escapeHtml(this.formData.appointmentType || 'General Consultation')}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">Department:</span>
-                <span class="detail-value">${this.formData.department || 'General Medicine'}</span>
+                <span class="detail-value">${escapeHtml(this.departmentLabel(this.formData.department))}${document.getElementById('doctorSelect')?.value ? ' — ' + escapeHtml(document.getElementById('doctorSelect').selectedOptions[0].text) : ''}</span>
             </div>
             <div class="detail-row">
                 <span class="detail-label">Reason:</span>
-                <span class="detail-value">${this.formData.reasonForVisit}</span>
+                <span class="detail-value">${escapeHtml(this.formData.reasonForVisit)}</span>
             </div>
         `;
 
         confirmationDetails.innerHTML = confirmationHTML;
 
         // Generate confirmation number
-        const confirmationNumber = this.generateConfirmationNumber();
+        const confirmationNumber = this.bookedAppointment ? String(this.bookedAppointment._id).slice(-8).toUpperCase() : this.generateConfirmationNumber();
         this.formData.confirmationNumber = confirmationNumber;
 
         // Add confirmation number to display
@@ -665,7 +694,7 @@ class AppointmentBooking {
         console.log('Appointment booked:', this.formData);
 
         // Show success message
-        this.showNotification('Appointment booked successfully!', 'success');
+        this.showNotification('Appointment requested! You will be notified when the doctor confirms.', 'success');
     }
 
     /**

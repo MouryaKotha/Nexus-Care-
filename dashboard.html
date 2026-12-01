@@ -20,6 +20,7 @@
             border: 1px solid #f1f5f9;
         }
     </style>
+    <script src="src/js/utils.js"></script>
 </head>
 
 <body class="with-sidebar bg-slate-50">
@@ -42,6 +43,11 @@
                 <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-xl cursor-pointer hover:ring-4 hover:ring-blue-200 transition-all" id="userInitial">P</div>
             </div>
         </header>
+
+        <div id="verifyBanner" class="hidden mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-2xl text-yellow-800 text-sm font-semibold flex items-center justify-between gap-4">
+            <span>Please verify your email address to secure your account.</span>
+            <button id="resendVerify" class="px-4 py-2 bg-yellow-500 text-white rounded-xl font-bold hover:bg-yellow-600">Resend link</button>
+        </div>
 
         <!-- Profile & Primary Stats Row -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
@@ -215,25 +221,23 @@
             </div>
             <div class="dashboard-card border border-slate-200">
                 <div class="flex justify-between items-center mb-6">
-                    <h2 class="text-xl font-extrabold text-gray-900">Health Reminders</h2>
-                    <span class="px-3 py-1 bg-orange-100 text-orange-700 font-bold text-xs rounded-full">2 Pending</span>
+                    <h2 class="text-xl font-extrabold text-gray-900" id="appointmentsTitle">My Appointments</h2>
+                    <span id="appointmentsBadge" class="px-3 py-1 bg-orange-100 text-orange-700 font-bold text-xs rounded-full hidden"></span>
                 </div>
                 <div class="space-y-4" id="remindersList">
-                    <div class="flex items-center gap-4 p-4 bg-orange-50 border border-orange-100 rounded-2xl hover:shadow-md transition">
-                        <div class="p-3 bg-orange-100 rounded-xl text-orange-600">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <p class="font-bold text-orange-900">Annual Cardiology Checkup</p>
-                            <p class="text-sm text-orange-700">Scheduled for March 25th with Dr. Smith</p>
-                        </div>
-                    </div>
+                    <p class="text-gray-400 italic">Loading appointments…</p>
                 </div>
             </div>
         </div>
-        
+
+        <div id="adminPanel" class="dashboard-card border border-slate-200 mt-8 hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-extrabold text-gray-900">Doctor Approvals</h2>
+                <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Administrator</span>
+            </div>
+            <div class="space-y-4" id="pendingDoctors"><p class="text-gray-400 italic">Loading…</p></div>
+        </div>
+
         <script>
             // Ensure profile initial automatically matches user's name if they're logged in.
             document.addEventListener('DOMContentLoaded', () => {

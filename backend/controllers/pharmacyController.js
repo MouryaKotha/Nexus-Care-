@@ -4,6 +4,7 @@ import Order from '../models/Order.js';
 import User from '../models/User.js';
 import { badRequest, notFound } from '../utils/httpError.js';
 import { notifyUser } from '../services/notificationService.js';
+import { recordActivity } from '../services/activityService.js';
 
 export const getProducts = async (req, res) => {
     res.json(await Product.find({}).limit(1000));
@@ -47,6 +48,7 @@ export const placeOrder = async (req, res) => {
 
     const order = await Order.create({ user: req.user._id, items, totalPrice });
     await notifyUser(req.user._id, { title: 'Order placed', message: `Your order of ${items.length} item(s) totalling ₹${totalPrice} was placed.`, type: 'System' });
+    await recordActivity(req.user._id, 'Pharmacy order', `${items.length} item(s), total ₹${totalPrice}`);
     res.status(201).json(order);
 };
 

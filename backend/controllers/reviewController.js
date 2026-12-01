@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Review from '../models/Review.js';
 import User from '../models/User.js';
+import { recordActivity } from '../services/activityService.js';
 
 const refreshDoctorRating = async (doctorId) => {
     if (!mongoose.isValidObjectId(doctorId)) return;
@@ -19,6 +20,7 @@ const addReview = async (req, res) => {
         doctorId, doctorName, rating, comment,
     });
     await refreshDoctorRating(doctorId);
+    await recordActivity(req.user._id, 'Review submitted', `${rating}★ for ${doctorName}`);
     res.status(201).json(review);
 };
 

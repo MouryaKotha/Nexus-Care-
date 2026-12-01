@@ -178,35 +178,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 150);
 
     try {
-        const token = localStorage.getItem('nexus_token');
-        if (!token) {
+        if (!localStorage.getItem('nexus_token')) {
             symptomText.innerHTML = "<div style='color:red;padding:1rem;'>Please log in to use the AI Symptom Checker.</div>";
             return;
         }
 
         const lang = localStorage.getItem('nexus-care-lang') || 'en';
 
-        const response = await fetch('/api/ai/symptom-check', {
+        const response = await nexusFetch('/api/ai/symptom-check', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
             body: JSON.stringify({ symptoms, lang })
         });
 
         const data = await response.json();
         
         if (response.ok) {
-            // Convert simple markdown to HTML
-            let htmlText = data.analysis.replace(/\n/g, '<br>');
-            htmlText = htmlText.replace(/## (.*?)(<br>|$)/g, '<h3 style="color:#1e40af;margin-top:1rem;margin-bottom:0.5rem;">$1</h3>');
-            htmlText = htmlText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-            htmlText = htmlText.replace(/\* (.*?)(<br>|$)/g, '<li style="margin-left:1.5rem;">$1</li>');
+            // Escape first, then apply the (safe) markdown subset - AI output can never inject HTML
+            let htmlText = NexusUtil.mdToHtml(data.analysis || '');
 
             // Emergency Badge Injection
-            if (htmlText.includes('EMERGENCY_WARNING:')) {
-                htmlText = htmlText.replace('EMERGENCY_WARNING:', '<div style="background:#fee2e2;color:#dc2626;padding:1rem;border-radius:8px;border:1px solid #f87171;font-weight:bold;margin-bottom:1rem;">🚨 EMERGENCY WARNING</div>');
+            if (data.emergency || htmlText.includes('EMERGENCY_WARNING:')) {
+                htmlText = htmlText.replace('EMERGENCY_WARNING:', '');
+                htmlText = '<div style="background:#fee2e2;color:#dc2626;padding:1rem;border-radius:8px;border:1px solid #f87171;font-weight:bold;margin-bottom:1rem;">🚨 EMERGENCY WARNING - seek immediate medical help. Call your local emergency number (India: 112 / 108) now.</div>' + htmlText;
             }
 
             symptomText.innerHTML = '';
@@ -234,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
             typeWriter();
 
         } else {
-            symptomText.innerHTML = `<div style='color:red;padding:1rem;'>Error: ${data.error || 'Failed to analyze.'}</div>`;
+            symptomText.innerHTML = `<div style='color:red;padding:1rem;'>Error: ${escapeHtml(data.message || data.error || 'Failed to analyze.')}</div>`;
         }
     } catch (err) {
         symptomText.innerHTML = `<div style='color:red;padding:1rem;'>Network error. Ensure backend is running.</div>`;

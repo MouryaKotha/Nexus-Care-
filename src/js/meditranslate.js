@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isSpeaking = false;
 
     // AI Configuration - Logic moved to backend for security
-    const BACKEND_URL = "/api/meditranslate";
+    const BACKEND_URL = "/api/ai/meditranslate";
 
     submitBtn.addEventListener('click', async () => {
         const text = inputArea.value.trim();
@@ -43,12 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const response = await fetch(BACKEND_URL, {
+            const response = await nexusFetch(BACKEND_URL, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
                 body: JSON.stringify({ text, level, lang }),
             });
 
@@ -56,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) {
                 if (contentType && contentType.includes("application/json")) {
                     const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to simplify document.');
+                    throw new Error(errorData.message || errorData.error || 'Failed to simplify document.');
                 } else {
                     const errorText = await response.text();
                     console.error("Server returned non-JSON error:", errorText.substring(0, 100));
@@ -66,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (contentType && contentType.includes("application/json")) {
                 const data = await response.json();
-                renderResponse(data.simplifiedText);
+                renderResponse(NexusUtil.mdToHtml(data.simplifiedText || ''));
             } else {
                 throw new Error("Invalid response from server. It seems like the backend is returning HTML instead of data.");
             }
@@ -82,10 +78,10 @@ document.addEventListener('DOMContentLoaded', () => {
             resultDiv.innerHTML = `
                 <div class="p-6 bg-red-50 border border-red-200 rounded-2xl text-center">
                     <p class="text-red-600 font-bold mb-2">Detailed Connection Error</p>
-                    <p class="text-gray-600 text-sm mb-2">Please ensure the backend server is running on port 5000.</p>
+                    <p class="text-gray-600 text-sm mb-2">Please check that you are logged in and the backend server is running.</p>
                     <p class="text-gray-500 text-xs mb-4 italic">${extraInfo}</p>
                     <div class="bg-white p-3 rounded-lg text-xs font-mono text-gray-500 overflow-auto max-h-32 mb-4">
-                        ${error.message}
+                        ${escapeHtml(error.message)}
                     </div>
                     <button onclick="location.reload()" class="mt-4 text-sm text-primary hover:underline font-semibold">
                         Try Refreshing the Page

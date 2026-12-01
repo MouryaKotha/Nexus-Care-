@@ -9,7 +9,7 @@ async function loadFeaturedArticles() {
     if (!grid) return;
 
     try {
-        const res = await fetch('/api/blog');
+        const res = await nexusFetch('/api/blog', { redirectOnAuthFail: false });
         let articles = await res.json();
 
         if (!Array.isArray(articles) || articles.length === 0) {
@@ -23,13 +23,13 @@ async function loadFeaturedArticles() {
         grid.innerHTML = articles.slice(0, 3).map(a => `
             <div class="bg-white rounded-[2.5rem] overflow-hidden border border-slate-100 group hover:shadow-2xl transition duration-500">
                 <div class="h-56 overflow-hidden">
-                    <img src="${a.image}" class="w-full h-full object-cover group-hover:scale-110 transition duration-700">
+                    <img src="${escapeHtml(a.image)}" class="w-full h-full object-cover group-hover:scale-110 transition duration-700">
                 </div>
                 <div class="p-8">
-                    <span class="px-4 py-1.5 bg-blue-50 text-blue-600 rounded-full text-[10px] font-black uppercase tracking-widest mb-4 inline-block">${a.category}</span>
-                    <h3 class="text-2xl font-black text-gray-900 mb-4 leading-tight group-hover:text-blue-600 transition decoration-2 underline-offset-4">${a.title}</h3>
+                    <span class="px-4 py-1.5 bg-blue-50 text-blue-600 rounded-full text-[10px] font-black uppercase tracking-widest mb-4 inline-block">${escapeHtml(a.category)}</span>
+                    <h3 class="text-2xl font-black text-gray-900 mb-4 leading-tight group-hover:text-blue-600 transition decoration-2 underline-offset-4">${escapeHtml(a.title)}</h3>
                     <div class="flex items-center justify-between pt-6 border-t border-slate-50">
-                        <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">${a.readTime} Read</span>
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">${escapeHtml(a.readTime)} Read</span>
                         <a href="blog.html" class="p-4 bg-slate-50 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                         </a>
@@ -416,11 +416,11 @@ class Homepage {
                 <div class="emergency-info">
                     <div class="emergency-item">
                         <h3>Emergency Hotline</h3>
-                        <a href="tel:${info.phone}" class="emergency-phone">${info.phone}</a>
+                        <a href="tel:${escapeHtml(info.phone)}" class="emergency-phone">${escapeHtml(info.phone)}</a>
                     </div>
                     <div class="emergency-item">
                         <h3>Emergency Department</h3>
-                        <p>${info.address}</p>
+                        <p>${escapeHtml(info.address)}</p>
                     </div>
                     <div class="emergency-notice">
                         <strong>For life-threatening emergencies, call 911 immediately.</strong>

@@ -29,6 +29,8 @@ export const bloodRequestSchema = z.object({
     hospitalName: text(120),
     location: text(100),
     urgency: z.enum(['Normal', 'Urgent', 'Critical']),
+    contactPhone: phone,
+    neededBy: z.coerce.date().optional(),
 });
 export const bloodStockSchema = z.object({
     hospitalName: text(120), location: text(100), bloodGroup, unitsAvailable: z.coerce.number().int().min(0).max(100000),

@@ -13,26 +13,26 @@ class CommunityHub {
 
     async fetchPosts() {
         try {
-            const res = await fetch(`${this.apiBase}/discussions`);
+            const res = await nexusFetch(`${this.apiBase}/discussions`, { redirectOnAuthFail: false });
             const data = await res.json();
-            if (data.success && data.discussions.length > 0) {
-                this.posts = data.discussions;
-            } else {
-                this.setFallbackPosts();
-            }
-            this.renderPosts();
+            this.posts = res.ok && data.success ? data.discussions.map((d) => ({
+                ...d, initials: d.authorInitials, time: this.timeAgo(d.createdAt),
+                title: d.status && d.status !== 'Approved' ? `${d.title} (${d.status === 'Pending' ? 'awaiting review' : d.status.toLowerCase()})` : d.title,
+            })) : [];
+            this.loadError = !res.ok;
         } catch (error) {
-            this.setFallbackPosts();
-            this.renderPosts();
+            this.posts = [];
+            this.loadError = true;
         }
+        this.renderPosts();
     }
 
-    setFallbackPosts() {
-        this.posts = [
-            { id: 1, author: "Sarah Mitchell", initials: "SM", type: "health", category: "Recovery Story", title: "How I managed my recovery", content: "Stay positive and stay consistent! Mindfulness and light exercise helped me tremendously during the first 6 months. Remember to take it one day at a time.", likes: 24, comments: 12, time: "2 hours ago" },
-            { id: 2, author: "Rahul Kotha", initials: "RK", type: "blood", category: "Blood Donation", title: "10th time donor!", content: "Join the mission to save lives. It's painless and makes a huge difference. I just completed my 10th donation at the city hospital!", likes: 56, comments: 5, time: "5 hours ago" },
-            { id: 3, author: "Emma Watson", initials: "EW", type: "tips", category: "Tips & Tricks", title: "Hydration is Key", content: "Drinking enough water is often overlooked but it's vital for recovery and general wellness. Aim for 8 glasses a day!", likes: 42, comments: 8, time: "1 day ago" }
-        ];
+    timeAgo(date) {
+        const m = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+        if (m < 1) return 'just now';
+        if (m < 60) return `${m} min ago`;
+        if (m < 1440) return `${Math.floor(m / 60)} hours ago`;
+        return `${Math.floor(m / 1440)} days ago`;
     }
 
     renderPosts(filter = 'all') {
@@ -40,26 +40,30 @@ class CommunityHub {
         if (!container) return;
 
         const filtered = filter === 'all' ? this.posts : this.posts.filter(p => p.type === filter);
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="text-center p-10 text-slate-400 italic">${this.loadError ? 'Could not load discussions right now.' : 'No discussions yet — be the first to start one!'}</div>`;
+            return;
+        }
 
         container.innerHTML = filtered.map(post => `
             <div class="forum-post animate-fade-in shadow-xl shadow-rose-900/5 mb-6">
                 <div class="flex justify-between items-start mb-4">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center font-bold">
-                            ${post.initials || '??'}
+                            ${escapeHtml(post.initials || '??')}
                         </div>
                         <div>
-                            <h4 class="font-bold text-slate-900">${post.title}</h4>
-                            <p class="text-xs text-slate-500">${post.author} • ${post.time}</p>
+                            <h4 class="font-bold text-slate-900">${escapeHtml(post.title)}</h4>
+                            <p class="text-xs text-slate-500">${escapeHtml(post.author)} • ${escapeHtml(post.time)}</p>
                         </div>
                     </div>
-                    <span class="tag tag-${post.type}">${post.category}</span>
+                    <span class="tag tag-${escapeHtml(post.type)}">${escapeHtml(post.category)}</span>
                 </div>
-                <p class="text-slate-600 text-sm mb-4">${post.content}</p>
+                <p class="text-slate-600 text-sm mb-4">${escapeHtml(post.content)}</p>
                 <div class="flex justify-between items-center text-slate-400 text-xs font-bold">
                     <div class="flex gap-4">
-                        <span>❤️ ${post.likes}</span>
-                        <span>💬 ${post.comments}</span>
+                        <span>❤️ ${escapeHtml(post.likes)}</span>
+                        <span>💬 ${escapeHtml(post.comments)}</span>
                     </div>
                 </div>
             </div>
@@ -88,8 +92,39 @@ class CommunityHub {
         if (form) {
             form.onsubmit = async (e) => {
                 e.preventDefault();
-                alert("Post submitted for AI moderation!");
-                modal.classList.add('hidden');
+                if (!window.authStore || !window.authStore.isAuthenticated()) {
+                    alert('Please log in to post in the community.');
+                    window.location.href = 'login.html?next=community-hub.html';
+                    return;
+                }
+                const select = document.getElementById('postCategory');
+                const btn = form.querySelector('button[type="submit"]');
+                btn.disabled = true;
+                try {
+                    const res = await nexusFetch(`${this.apiBase}/discussions`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            title: document.getElementById('postTitle').value,
+                            content: document.getElementById('postContent').value,
+                            type: select.value,
+                            category: select.options[select.selectedIndex].text,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        alert(data.message || 'Posted!');
+                        form.reset();
+                        modal.classList.add('hidden');
+                        this.fetchPosts();
+                    } else {
+                        const detail = data.details ? data.details.map((d) => d.message).join(', ') : (data.reason || data.message);
+                        alert(`Could not post: ${detail}`);
+                    }
+                } catch (err) {
+                    alert('Network error. Please try again.');
+                } finally {
+                    btn.disabled = false;
+                }
             };
         }
     }

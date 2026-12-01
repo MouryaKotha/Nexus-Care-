@@ -110,7 +110,7 @@
 
             // Experience badge
             if (doc.experience >= 15) {
-                badgeRow.innerHTML += `<span class="dx-badge dx-badge-exp">🏆 ${doc.experience}yr Expert</span>`;
+                badgeRow.innerHTML += `<span class="dx-badge dx-badge-exp">🏆 ${escapeHtml(doc.experience)}yr Expert</span>`;
             }
             // Top Rated badge
             if (doc.rating >= 4.8) {
@@ -186,37 +186,37 @@
         const content = document.getElementById('dx-qc-content');
         content.innerHTML = `
             <div class="dx-qc-header">
-                <img src="${doc.image}" class="dx-qc-avatar" onerror="this.src='https://via.placeholder.com/80?text=Dr'">
+                <img src="${escapeHtml(doc.image)}" class="dx-qc-avatar" onerror="this.src='https://via.placeholder.com/80?text=Dr'">
                 <div>
-                    <h3 class="dx-qc-name">${doc.name}</h3>
-                    <p class="dx-qc-spec">${doc.specialty} · ${doc.location}</p>
+                    <h3 class="dx-qc-name">${escapeHtml(doc.name)}</h3>
+                    <p class="dx-qc-spec">${escapeHtml(doc.specialty)} · ${escapeHtml(doc.location)}</p>
                     <div class="dx-qc-avail ${doc.availability === 'available' ? 'avail-yes' : 'avail-no'}">
                         ${doc.availability === 'available' ? '🟢 Available' : '🔴 Unavailable'}
                     </div>
                 </div>
             </div>
             <div class="dx-qc-body">
-                <div class="dx-qc-row">📞 <strong>Phone:</strong> <a href="tel:${doc.phone}">${doc.phone}</a></div>
-                <div class="dx-qc-row">📧 <strong>Email:</strong> <a href="mailto:${doc.email}">${doc.email}</a></div>
-                <div class="dx-qc-row">🎓 <strong>From:</strong> ${doc.education}</div>
-                <div class="dx-qc-row">🕐 <strong>Experience:</strong> ${doc.experience} years</div>
+                <div class="dx-qc-row">📞 <strong>Phone:</strong> <a href="tel:${escapeHtml(doc.phone)}">${escapeHtml(doc.phone)}</a></div>
+                <div class="dx-qc-row">📧 <strong>Email:</strong> <a href="mailto:${escapeHtml(doc.email)}">${escapeHtml(doc.email)}</a></div>
+                <div class="dx-qc-row">🎓 <strong>From:</strong> ${escapeHtml(doc.education)}</div>
+                <div class="dx-qc-row">🕐 <strong>Experience:</strong> ${escapeHtml(doc.experience)} years</div>
                 <div class="dx-qc-row">🗣️ <strong>Languages:</strong> ${(doc.languages || []).join(', ')}</div>
                 ${doc.office_hours && doc.office_hours.length > 0 ? `
                 <div class="dx-qc-hours">
                     <strong>🕰️ Office Hours</strong>
                     <div class="dx-hours-grid">
-                        ${doc.office_hours.map(h => `<span>${h.day}</span><span>${h.hours}</span>`).join('')}
+                        ${doc.office_hours.map(h => `<span>${escapeHtml(h.day)}</span><span>${escapeHtml(h.hours)}</span>`).join('')}
                     </div>
                 </div>` : ''}
                 <div class="dx-qc-row">🏥 <strong>Insurance:</strong> ${(doc.insurance_accepted || []).join(', ')}</div>
             </div>
             <div class="dx-qc-actions">
                 <button class="dx-qc-book ${doc.availability !== 'available' ? 'disabled' : ''}"
-                        onclick="doctorsDirectory.bookAppointment(${doc.id})"
+                        onclick="doctorsDirectory.bookAppointment(${jsArg(doc.id)})"
                         ${doc.availability !== 'available' ? 'disabled' : ''}>
                     📅 Book Appointment
                 </button>
-                <button class="dx-qc-profile" onclick="doctorsDirectory.viewDoctorProfile(${doc.id}); document.getElementById('dx-qc-modal').classList.add('hidden')">
+                <button class="dx-qc-profile" onclick="doctorsDirectory.viewDoctorProfile(${jsArg(doc.id)}); document.getElementById('dx-qc-modal').classList.add('hidden')">
                     👤 Full Profile
                 </button>
             </div>

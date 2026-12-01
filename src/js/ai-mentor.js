@@ -106,8 +106,7 @@ class AIMentor {
         const loadingId = this.addLoadingIndicator();
 
         try {
-            const token = localStorage.getItem('nexus_token');
-            if (!token) {
+            if (!localStorage.getItem('nexus_token')) {
                 this.removeLoadingIndicator(loadingId);
                 this.addMessage("Please log in to use the AI Mentor.", 'ai');
                 this.isTyping = false;
@@ -116,12 +115,8 @@ class AIMentor {
 
             const lang = localStorage.getItem('nexus-care-lang') || 'en';
 
-            const response = await fetch('/api/ai/mentor', {
+            const response = await nexusFetch('/api/ai/mentor', {
                 method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
                 body: JSON.stringify({ message: text, lang })
             });
 
@@ -144,7 +139,7 @@ class AIMentor {
     addMessage(text, sender) {
         const msgDiv = document.createElement('div');
         msgDiv.className = `message ${sender}`;
-        msgDiv.innerHTML = text.replace(/\n/g, '<br>');
+        msgDiv.innerHTML = escapeHtml(text).replace(/\n/g, '<br>');
         this.chatMessages.appendChild(msgDiv);
         this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
         return msgDiv;
@@ -156,8 +151,7 @@ class AIMentor {
         this.chatMessages.appendChild(msgDiv);
         
         // Convert markdown basics (bold) to HTML for typing
-        let htmlText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-        htmlText = htmlText.replace(/\n/g, '<br>');
+        const htmlText = NexusUtil.mdToHtml(text);
 
         let i = 0;
         const speed = 15; // ms per char

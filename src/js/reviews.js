@@ -23,7 +23,7 @@ async function initReviews(doctorId, doctorName) {
 async function fetchReviews(doctorId) {
     const container = document.getElementById('reviewsContainer');
     try {
-        const res = await fetch(`/api/reviews/${doctorId}`);
+        const res = await nexusFetch(`/api/reviews/${encodeURIComponent(doctorId)}`, { redirectOnAuthFail: false });
         const reviews = await res.json();
 
         if (reviews.length === 0) {
@@ -36,10 +36,10 @@ async function fetchReviews(doctorId) {
                 <div class="flex justify-between items-start mb-4">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">
-                            ${rev.userName.charAt(0).toUpperCase()}
+                            ${escapeHtml(rev.userName.charAt(0).toUpperCase())}
                         </div>
                         <div>
-                            <p class="font-bold text-gray-900">${rev.userName}</p>
+                            <p class="font-bold text-gray-900">${escapeHtml(rev.userName)}</p>
                             <p class="text-xs text-gray-400">${new Date(rev.createdAt).toLocaleDateString()}</p>
                         </div>
                     </div>
@@ -47,7 +47,7 @@ async function fetchReviews(doctorId) {
                         ${Array(rev.rating).fill('<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>').join('')}
                     </div>
                 </div>
-                <p class="text-gray-700 leading-relaxed">${rev.comment}</p>
+                <p class="text-gray-700 leading-relaxed">${escapeHtml(rev.comment)}</p>
             </div>
         `).join('');
     } catch (err) {
@@ -90,12 +90,8 @@ function setupReviewForm(doctorId, doctorName, user) {
         }
 
         try {
-            const res = await fetch('/api/reviews', {
+            const res = await nexusFetch('/api/reviews', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${user.token}`
-                },
                 body: JSON.stringify({ doctorId: String(doctorId), doctorName, rating, comment })
             });
 
