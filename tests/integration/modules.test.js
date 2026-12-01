@@ -79,6 +79,32 @@ describe('blood donors', () => {
     });
 });
 
+describe('blood requests & donor list', () => {
+    const req = { patientName: 'Pat', bloodGroup: 'O-', unitsRequired: 2, hospitalName: 'City Hospital', location: 'Hyderabad', urgency: 'Critical', contactPhone: '+91 98765 43210' };
+    t('requests need login, validate input and are listed to signed-in users', async () => {
+        const u = await createUser(s.api);
+        assert.equal((await s.api.post('/api/blood/request').send(req)).status, 401);
+        assert.equal((await s.api.post('/api/blood/request').set(u.auth).send({ ...req, unitsRequired: 0 })).status, 400);
+        assert.equal((await s.api.post('/api/blood/request').set(u.auth).send({ ...req, contactPhone: 'abc' })).status, 400);
+        const ok = await s.api.post('/api/blood/request').set(u.auth).send({ ...req, status: 'Fulfilled', requestedBy: '507f1f77bcf86cd799439011' });
+        assert.equal(ok.status, 201);
+        assert.equal(ok.body.data.status, 'Open');
+        assert.equal(ok.body.data.requestedBy, String(u.user._id));
+        assert.equal((await s.api.get('/api/blood/requests').set(u.auth)).body.data.length, 1);
+        assert.equal((await s.api.get('/api/blood/requests')).status, 401);
+    });
+    t('donors donated < 90 days ago are rejected and hidden from lists', async () => {
+        const u = await createUser(s.api);
+        const donor = { name: 'Dan', age: 30, gender: 'Male', bloodGroup: 'A+', phone: '+91 98765 43210', location: 'Hyd' };
+        const recent = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+        const old = new Date(Date.now() - 200 * 86400000).toISOString().slice(0, 10);
+        assert.equal((await s.api.post('/api/blood/donor').set(u.auth).send({ ...donor, lastDonationDate: recent })).status, 400);
+        assert.equal((await s.api.post('/api/blood/donor').set(u.auth).send({ ...donor, lastDonationDate: old })).status, 201);
+        assert.equal((await s.api.get('/api/blood/donors').set(u.auth)).body.data.length, 1);
+        assert.equal((await s.api.get('/api/blood/donors')).status, 401);
+    });
+});
+
 describe('community', () => {
     t('posting needs login; approved posts are public, rejected ones are not saved, AI failure holds the post', async () => {
         const u = await createUser(s.api, { firstName: 'Cara', lastName: 'Cole' });

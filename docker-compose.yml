@@ -1,0 +1,31 @@
+# Local / self-hosted deployment:  cp .env.example .env  (fill in secrets)  &&  docker compose up -d --build
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-5000}:5000"
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      MONGODB_URI: mongodb://mongo:27017/nexuscare
+      TRUST_PROXY: "1"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    # Not published to the host on purpose: only the app container can reach the database.
+
+volumes:
+  mongo-data:
