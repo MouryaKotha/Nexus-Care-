@@ -252,36 +252,43 @@ document.addEventListener('DOMContentLoaded', () => {
         logEscalationEvent(reminder);
 
         const escalationLevel = reminder.escalationLevel || 0;
-        let contactToNotify = '';
-
-        if (escalationLevel === 0) contactToNotify = emergencyContact;
-        else if (escalationLevel === 1) contactToNotify = secondaryContact;
-        else contactToNotify = tertiaryContact;
+        const contactToNotify = escalationLevel === 0 ? emergencyContact : escalationLevel === 1 ? secondaryContact : tertiaryContact;
 
         // Update escalation level for next time
         const r = reminders.find(r => r.id === reminder.id);
         if (r) r.escalationLevel = escalationLevel + 1;
         saveReminders();
 
-        try {
-            const response = await fetch('/api/escalate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    patientName: 'Patient',
-                    medicineName: reminder.medicine,
-                    time: new Date(reminder.time).toLocaleString(),
-                    emergencyContact: contactToNotify || emergencyContact,
-                    escalationLevel: escalationLevel,
-                    highPriority: reminder.highPriority || false
-                })
-            });
-            if (response.ok) {
-                showToast(`⚠️ Escalation alert sent (Level ${escalationLevel + 1})`, 'warning');
+        const target = contactToNotify || emergencyContact;
+        if (!target) {
+            showToast('⚠️ No emergency contact is set. Please contact someone manually.', 'warning');
+        } else if (!(window.authStore && window.authStore.isAuthenticated())) {
+            showToast('⚠️ Log in so Nexus Care can alert your emergency contact. Please contact them manually.', 'warning');
+        } else {
+            try {
+                const { ok, data } = await nexusApi('/api/consultation/escalate', {
+                    method: 'POST',
+                    redirectOnAuthFail: false,
+                    body: {
+                        medicineName: reminder.medicine,
+                        time: new Date(reminder.time).toLocaleString(),
+                        emergencyContact: target,
+                        escalationLevel: Math.min(escalationLevel, 5),
+                        highPriority: !!reminder.highPriority,
+                    },
+                });
+                if (ok && data.delivered) {
+                    showToast(`✅ Contact alerted via ${data.channels.join(' & ')} (Level ${escalationLevel + 1})`, 'success');
+                } else if (ok) {
+                    // Honest result: no email/SMS provider is configured on the server
+                    showToast(`⚠️ Escalation recorded (Level ${escalationLevel + 1}), but automatic alerts are not set up - please call your contact.`, 'warning');
+                } else {
+                    showToast(`⚠️ ${(data && (data.details ? data.details.map((d) => d.message).join(', ') : data.message)) || 'Escalation failed'}`, 'warning');
+                }
+            } catch (err) {
+                console.warn('Escalation server not reachable:', err.message);
+                showToast('⚠️ Could not reach server. Manual check required.', 'warning');
             }
-        } catch (err) {
-            console.warn('Escalation server not reachable:', err.message);
-            showToast(`⚠️ Could not reach server. Manual check required.`, 'warning');
         }
         closeModal();
         updateCaregiverPanel();
@@ -328,23 +335,23 @@ document.addEventListener('DOMContentLoaded', () => {
         card.innerHTML = `
             <div class="med-card-left">
                 <div class="med-card-header">
-                    <span class="med-name">${r.medicine}</span>
+                    <span class="med-name">${escapeHtml(r.medicine)}</span>
                     ${r.highPriority ? '<span class="priority-chip">🚨 HIGH</span>' : ''}
-                    ${r.condition ? `<span class="condition-chip">${r.condition}</span>` : ''}
+                    ${r.condition ? `<span class="condition-chip">${escapeHtml(r.condition)}</span>` : ''}
                 </div>
                 <div class="med-card-meta">
-                    <span>🕐 ${date}</span>
-                    ${r.type ? `<span>💊 ${r.type}</span>` : ''}
-                    ${r.frequency ? `<span>📅 ${r.frequency}</span>` : ''}
-                    ${r.doctor ? `<span>👨‍⚕️ ${r.doctor}</span>` : ''}
+                    <span>🕐 ${escapeHtml(date)}</span>
+                    ${r.type ? `<span>💊 ${escapeHtml(r.type)}</span>` : ''}
+                    ${r.frequency ? `<span>📅 ${escapeHtml(r.frequency)}</span>` : ''}
+                    ${r.doctor ? `<span>👨‍⚕️ ${escapeHtml(r.doctor)}</span>` : ''}
                 </div>
-                ${r.instructions ? `<p class="med-instr">📌 ${r.instructions}</p>` : ''}
-                ${r.pillsLeft !== null ? `<div class="pills-bar ${r.pillsLeft <= 3 ? 'pills-low' : ''}">💊 ${r.pillsLeft} pills left ${r.pillsLeft <= 3 ? '⚠️ Refill soon' : ''}</div>` : ''}
+                ${r.instructions ? `<p class="med-instr">📌 ${escapeHtml(r.instructions)}</p>` : ''}
+                ${r.pillsLeft !== null ? `<div class="pills-bar ${r.pillsLeft <= 3 ? 'pills-low' : ''}">💊 ${escapeHtml(r.pillsLeft)} pills left ${r.pillsLeft <= 3 ? '⚠️ Refill soon' : ''}</div>` : ''}
                 ${r.rxEnd ? `<div class="rx-end">📋 Rx ends: ${new Date(r.rxEnd).toLocaleDateString()}</div>` : ''}
             </div>
             <div class="med-card-right">
-                <span class="status-badge status-${r.status}">${r.status.toUpperCase()}</span>
-                <button onclick="window.deleteReminder(${r.id})" class="delete-btn" title="Delete">
+                <span class="status-badge status-${escapeHtml(r.status)}">${escapeHtml(r.status.toUpperCase())}</span>
+                <button onclick="window.deleteReminder(${escapeHtml(r.id)})" class="delete-btn" title="Delete">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 </button>
             </div>
@@ -408,10 +415,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const alerts = [];
         reminders.forEach(r => {
             if ((r.missedStreak || 0) >= 3) {
-                alerts.push(`⚠️ <strong>${r.medicine}</strong>: 3+ consecutive missed doses.`);
+                alerts.push(`⚠️ <strong>${escapeHtml(r.medicine)}</strong>: 3+ consecutive missed doses.`);
             }
             if ((r.skipReasons || []).length >= 5) {
-                alerts.push(`⚠️ <strong>${r.medicine}</strong>: Frequently skipped. Review with doctor.`);
+                alerts.push(`⚠️ <strong>${escapeHtml(r.medicine)}</strong>: Frequently skipped. Review with doctor.`);
             }
         });
 

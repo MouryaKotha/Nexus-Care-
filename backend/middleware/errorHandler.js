@@ -26,10 +26,15 @@ export const errorHandler = (err, req, res, next) => {
     }
 
     if (status >= 500) {
-        (req.log || logger).error({ err, path: req.path }, 'Unhandled error');
-        // Never leak internals to the client
-        message = 'Internal server error';
-        details = undefined;
+        if (err.expose) {
+            // Deliberately user-facing 5xx (e.g. AI provider unavailable): keep the safe message
+            (req.log || logger).warn({ msg: err.message, path: req.path }, 'Upstream/service error');
+        } else {
+            (req.log || logger).error({ err, path: req.path }, 'Unhandled error');
+            // Never leak internals to the client
+            message = 'Internal server error';
+            details = undefined;
+        }
     }
 
     const body = { message };

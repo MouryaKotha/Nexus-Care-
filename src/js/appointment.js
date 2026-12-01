@@ -304,7 +304,7 @@ class AppointmentBooking {
 
         // Phone validation
         if (type === 'tel' && value) {
-            const phoneRegex = /^\(?[\d\s\-\(\)]+\)?$/;
+            const phoneRegex = /^[\d\s\-()]+$/;
             if (!phoneRegex.test(value) || value.length < 10) {
                 return false;
             }

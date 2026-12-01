@@ -99,6 +99,26 @@
                             Files</button>
                     </div>
 
+                    <!-- Add record details -->
+                    <details class="glass-card rounded-3xl p-6">
+                        <summary class="font-bold text-slate-800 cursor-pointer">➕ Add a record with details</summary>
+                        <form id="recordForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 text-sm">
+                            <input id="rf-title" required maxlength="150" placeholder="Title *" class="px-4 py-3 rounded-xl border border-slate-200 bg-white sm:col-span-2">
+                            <select id="rf-type" class="px-4 py-3 rounded-xl border border-slate-200 bg-white">
+                                <option>Lab Report</option><option>Prescription</option><option>Scan</option><option>Vaccination</option><option>Discharge Summary</option><option>Other</option>
+                            </select>
+                            <input id="rf-date" type="date" class="px-4 py-3 rounded-xl border border-slate-200 bg-white">
+                            <input id="rf-doctor" maxlength="120" placeholder="Doctor" class="px-4 py-3 rounded-xl border border-slate-200 bg-white">
+                            <input id="rf-hospital" maxlength="150" placeholder="Hospital / Lab" class="px-4 py-3 rounded-xl border border-slate-200 bg-white">
+                            <textarea id="rf-diagnosis" maxlength="2000" rows="2" placeholder="Diagnosis / findings" class="px-4 py-3 rounded-xl border border-slate-200 bg-white sm:col-span-2"></textarea>
+                            <textarea id="rf-observations" rows="3" placeholder="Observations (one per line)" class="px-4 py-3 rounded-xl border border-slate-200 bg-white"></textarea>
+                            <textarea id="rf-prescriptions" rows="3" placeholder="Prescriptions / advice (one per line)" class="px-4 py-3 rounded-xl border border-slate-200 bg-white"></textarea>
+                            <input id="rf-next" maxlength="100" placeholder="Next visit" class="px-4 py-3 rounded-xl border border-slate-200 bg-white">
+                            <input id="rf-file" type="file" accept=".pdf,.jpg,.jpeg,.png" class="px-2 py-2 rounded-xl border border-slate-200 bg-white">
+                            <button class="sm:col-span-2 bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition">Save record</button>
+                        </form>
+                    </details>
+
                     <!-- Records Section -->
                     <div class="glass-card rounded-3xl p-6">
                         <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">

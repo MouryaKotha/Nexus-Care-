@@ -1,5 +1,4 @@
 import express from 'express';
-import mongoose from 'mongoose';
 import Family from '../models/Family.js';
 import FamilyMember from '../models/FamilyMember.js';
 import HealthTimeline from '../models/HealthTimeline.js';
@@ -7,11 +6,10 @@ import MedicalDocument from '../models/MedicalDocument.js';
 import { calculateRisk } from '../services/riskEngine.js';
 import { generateInsights } from '../services/insightEngine.js';
 import { requireFamilyRole } from '../middleware/familyRBAC.js';
-import { getFamilyRole } from '../services/familyAccess.js';
 import seedFamilyData from '../services/seeder.js';
 import { protect, admin } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { badRequest, forbidden, notFound } from '../utils/httpError.js';
+import { badRequest, forbidden } from '../utils/httpError.js';
 import config from '../config/env.js';
 import { createFamilySchema, memberSchema, memberUpdateSchema, documentSchema, timelineEventSchema } from '../validators/family.js';
 
@@ -80,7 +78,7 @@ router.post('/member', validate(memberSchema), requireFamilyRole(MANAGERS, { fro
 router.get('/members/:familyId', requireFamilyRole(ANY, { from: 'family' }), async (req, res) => {
     const members = await FamilyMember.find({ familyId: req.params.familyId }).lean();
     // Viewers/emergency contacts get a reduced view without medical details
-    res.json(CARERS.includes(req.familyRole) ? members : members.map(({ healthProfile, ...rest }) => rest));
+    res.json(CARERS.includes(req.familyRole) ? members : members.map((m) => { const { healthProfile: _hidden, ...rest } = m; return rest; }));
 });
 
 router.patch('/member/:id', requireFamilyRole(MANAGERS), validate(memberUpdateSchema), async (req, res) => {

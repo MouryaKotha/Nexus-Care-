@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { recordActivity } from '../services/activityService.js';
-import { WellnessLog, HabitTracking } from '../models/Wellness.js';
+import { WellnessLog } from '../models/Wellness.js';
 
 // @desc    Log a new daily wellness check-in
 // @route   POST /api/wellness/log

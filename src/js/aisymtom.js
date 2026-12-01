@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hr > 100 || stress >= 8 || sl < 5) riskLevel = 'high';
       else if (hr > 85 || stress >= 5 || sl < 7) riskLevel = 'medium';
 
-      let advice = '';
+      let advice;
       if (riskLevel === 'high') {
         advice = 'Your current data suggests a high risk level. Consider consulting a healthcare professional immediately, improving sleep habits and stress management.';
       } else if (riskLevel === 'medium') {

@@ -29,6 +29,7 @@ import familyRoutes from './routes/familyRoutes.js';
 import bloodRoutes from './routes/bloodRoutes.js';
 import communityRoutes from './routes/communityRoutes.js';
 import caregiverRoutes from './routes/caregiverRoutes.js';
+import vaultRoutes from './routes/vaultRoutes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -128,6 +129,7 @@ export function createApp() {
     app.use('/api/blood', bloodRoutes);
     app.use('/api/community', communityRoutes);
     app.use('/api/caregiver', caregiverRoutes);
+    app.use('/api/vault', vaultRoutes);
     app.use('/api', notFoundHandler);
 
     // ---- Static frontend: ONLY the public site, never backend source, configs or dotfiles ----
